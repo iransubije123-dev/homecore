@@ -1,4 +1,7 @@
 import 'dotenv/config';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { db } from '../src/database/schema.js';
 
 const base = process.env.API_URL || 'http://127.0.0.1:4000/api';
@@ -9,7 +12,7 @@ const tag = `${Date.now()}-${Math.random().toString(36).slice(2,7)}`;
 const sellerEmail = `hc-seller-${tag}@test.invalid`;
 const buyerEmail = `hc-buyer-${tag}@test.invalid`;
 const newsletterEmail = `hc-news-${tag}@test.invalid`;
-const ids = {seller:null,buyer:null,products:[],orders:[],reviews:[]};
+const ids = {seller:null,buyer:null,products:[],orders:[],reviews:[],uploads:[]};
 const check = (ok,message) => { if(!ok) throw new Error(`Smoke check failed: ${message}`); };
 async function call(route,{method='GET',body,jar}={}) {
   const response=await fetch(base+route,{method,headers:{...(body?{'content-type':'application/json'}:{}),...(jar?{cookie:jar}:{})},body:body?JSON.stringify(body):undefined});
@@ -23,6 +26,7 @@ function cleanup(){
   const orderMarks=ids.orders.map(()=>'?').join(',');
   const people=[ids.seller,ids.buyer].filter(Boolean);const userMarks=people.map(()=>'?').join(',');
   if(!people.length)return;
+  for(const file of ids.uploads)try{fs.unlinkSync(file)}catch{}
   db.transaction(()=>{
     if(ids.products.length&&ids.orders.length){db.prepare(`DELETE FROM reviews WHERE product_id IN (${productMarks}) OR order_id IN (${orderMarks})`).run(...ids.products,...ids.orders)}
     if(ids.orders.length){db.prepare(`DELETE FROM order_items WHERE order_id IN (${orderMarks})`).run(...ids.orders);db.prepare(`DELETE FROM seller_orders WHERE order_id IN (${orderMarks})`).run(...ids.orders);db.prepare(`DELETE FROM deliveries WHERE order_id IN (${orderMarks})`).run(...ids.orders);db.prepare(`DELETE FROM payments WHERE order_id IN (${orderMarks})`).run(...ids.orders);db.prepare(`DELETE FROM inventory_transactions WHERE order_id IN (${orderMarks})`).run(...ids.orders);db.prepare(`DELETE FROM orders WHERE id IN (${orderMarks})`).run(...ids.orders)}
@@ -51,18 +55,20 @@ try {
   await call('/auth/register',{method:'POST',body:{name:'Smoke Buyer',email:buyerEmail,password:'SmokeBuyerPass-2026'}});
   const buyer=await call('/auth/login',{method:'POST',body:{email:buyerEmail,password:'SmokeBuyerPass-2026'}});const bj=buyer.cookie;
   ids.buyer=db.prepare('SELECT id FROM users WHERE email=?').get(buyerEmail).id;
+  await call(`/admin/users/${ids.buyer}`,{method:'PATCH',jar:aj,body:{status:'SUSPENDED'}});let suspended=false;try{await call('/auth/me',{jar:bj})}catch(e){suspended=String(e).includes('403')}check(suspended,'suspension revokes existing session');await call(`/admin/users/${ids.buyer}`,{method:'PATCH',jar:aj,body:{status:'ACTIVE'}});
+  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j8WQAAAAASUVORK5CYII=','base64');const fd=new FormData();fd.append('image',new Blob([png],{type:'image/png'}),'tiny.png');const image=await fetch(`${base}/seller/products/${products[0].id}/image`,{method:'POST',headers:{cookie:sj},body:fd});check(image.ok,'seller image upload');const uploaded=await image.json();ids.uploads.push(path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../uploads',uploaded.imageUrl.split('/').pop()));await call(`/admin/products/${products[0].id}`,{method:'PATCH',jar:aj,body:{status:'ACTIVE'}});
   check((await call('/products?q=kettle')).data.products.some(p=>p.id===products[0].id),'catalog search');
   await call(`/wishlist/${products[0].id}`,{method:'POST',jar:bj});check((await call('/wishlist',{jar:bj})).data.length===1,'wishlist write/read');
   await call('/cart',{method:'POST',jar:bj,body:{productId:products[0].id,quantity:2}});await call(`/cart/${products[0].id}`,{method:'PUT',jar:bj,body:{quantity:1}});check((await call('/cart',{jar:bj})).data.subtotal===75000,'cart quantity and total');
   check((await call(`/compare?ids=${products.map(p=>p.id).join(',')}`)).data.length===2,'comparison data');
   check((await call('/assistant/recommendations',{method:'POST',body:{need:'kitchen kettle',budgetRwf:100000}})).data.products.length>0,'budget assistant');
   const order=(await call('/checkout',{method:'POST',jar:bj,body:{method:'Cash on Delivery',address:{label:'Home',phone:'+250700000000',province:'Kigali City',district:'Gasabo'}}})).data;ids.orders.push(order.orderId);const saved=(await call('/addresses',{jar:bj})).data;check(saved.length===1,'checkout saved delivery address');
-  await call(`/seller/orders/${order.orderId}`,{method:'PATCH',jar:sj,body:{status:'PROCESSING'}});await call(`/seller/orders/${order.orderId}`,{method:'PATCH',jar:sj,body:{status:'SHIPPED'}});
+  await call(`/admin/orders/${order.orderId}`,{method:'PATCH',jar:aj,body:{status:'CONFIRMED'}});await call(`/seller/orders/${order.orderId}`,{method:'PATCH',jar:sj,body:{status:'PROCESSING'}});await call(`/seller/orders/${order.orderId}`,{method:'PATCH',jar:sj,body:{status:'SHIPPED'}});
   await call('/cart',{method:'POST',jar:bj,body:{productId:products[1].id,quantity:1}});const simulated=(await call('/checkout',{method:'POST',jar:bj,body:{method:'MTN MoMo',simulated:true,addressId:saved[0].id,address:{label:'Home',phone:'+250700000000',province:'Kigali City',district:'Gasabo'}}})).data;ids.orders.push(simulated.orderId);check(simulated.message.includes('no payment was sent'), 'simulated payment is clearly unverified');check((await call('/admin/payments',{jar:aj})).data.some(p=>p.order_id===simulated.orderId&&p.status==='SIMULATED'),'simulation payment record');await call(`/orders/${simulated.orderId}/cancel`,{method:'PATCH',jar:bj,body:{}});check((await call('/admin/deliveries',{jar:aj})).data.some(d=>d.order_id===order.orderId),'delivery record created');
-  for(const status of ['CONFIRMED','PROCESSING','SHIPPED','DELIVERED'])await call(`/admin/orders/${order.orderId}`,{method:'PATCH',jar:aj,body:{status}});
+  for(const status of ['PROCESSING','SHIPPED','DELIVERED'])await call(`/admin/orders/${order.orderId}`,{method:'PATCH',jar:aj,body:{status}});
   await call(`/products/${products[0].id}/reviews`,{method:'POST',jar:bj,body:{orderId:order.orderId,rating:5,comment:'Works well for home use.'}});
   const review=(await call('/admin/reviews',{jar:aj})).data.find(x=>x.product_id===products[0].id);check(review,'verified buyer review is queued');ids.reviews.push(review.id);
   await call(`/admin/reviews/${review.id}`,{method:'PATCH',jar:aj,body:{status:'VISIBLE'}});check((await call(`/products/${products[0].id}`)).data.review_count===1,'moderated review appears');
   await call('/newsletter',{method:'POST',body:{email:newsletterEmail}});
-  console.log('HOME CORE smoke checks passed: authentication, approval gates, product approval/search, wishlist, cart/checkout, order fulfillment, review moderation, compare, recommendations, newsletter.');
+  console.log('HOME CORE smoke checks passed: authentication and suspension, approval gates, image upload, product approval/search, wishlist, cart/checkout, seller fulfillment, delivery records, review moderation, compare, recommendations, newsletter.');
 } finally { cleanup(); db.close(); }
