@@ -74,3 +74,20 @@ th{font-size:11px}
  .footer-bottom{font-size:11px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+.payment-instructions{grid-column:span 2;padding:13px 15px;border:1px solid #e5e4da;border-radius:6px;background:#f1f3ed;color:#40594c;font-size:13px;line-height:1.6}
+.payment-select{grid-column:span 2}
+@media(max-width:760px){.payment-instructions{font-size:12px}}
+/* Storefront visual depth and clear image-led merchandising */
+.topbar{position:sticky;top:0;backdrop-filter:blur(14px);background:rgba(250,249,246,.94);box-shadow:0 4px 22px rgba(32,52,45,.035)}
+.hero-image>img{animation:homecare-image-enter .9s cubic-bezier(.2,.7,.2,1) both}
+@keyframes homecare-image-enter{from{transform:scale(1.035);opacity:.72}to{transform:scale(1);opacity:1}}
+.category-card{isolation:isolate;box-shadow:0 8px 22px rgba(27,42,34,.08)}
+.category-card:after{content:'';position:absolute;inset:0;z-index:0;background:linear-gradient(180deg,rgba(15,26,20,.02) 35%,rgba(15,26,20,.62));transition:opacity .24s ease;opacity:.82}
+.category-overlay{z-index:1}
+.category-card:hover:after{opacity:1}
+.product-tag{backdrop-filter:blur(10px);background:rgba(250,249,246,.88);border-radius:3px;padding:6px 8px}
+.favorite{border-radius:50%;box-shadow:0 3px 12px rgba(25,34,27,.1);transition:color .2s ease,transform .2s ease,background .2s ease}
+.favorite:hover{color:#b5684d;background:#fff;transform:scale(1.07)}
+.pagination button,.price-filters button,.compare-toggle,.text-link{transition:color .2s ease,border-color .2s ease,background .2s ease}
+.search:focus-within{box-shadow:0 2px 0 rgba(84,123,105,.15)}
+@media(hover:hover){.nav a{position:relative}.nav a:after{content:'';position:absolute;left:0;right:100%;bottom:-7px;height:1px;background:#c77855;transition:right .2s ease}.nav a:hover:after{right:0}}

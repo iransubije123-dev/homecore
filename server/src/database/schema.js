@@ -39,6 +39,9 @@ CREATE INDEX IF NOT EXISTS idx_order_items_seller ON order_items(seller_id);
 `);
 db.prepare('INSERT OR IGNORE INTO marketplace_settings(key,value) VALUES(?,?)').run('delivery_fee_rwf','0');
 db.prepare('INSERT OR IGNORE INTO marketplace_settings(key,value) VALUES(?,?)').run('cash_on_delivery_enabled','1');
+db.prepare('INSERT OR IGNORE INTO marketplace_settings(key,value) VALUES(?,?)').run('mtn_momo_instructions','MTN MoMo recipient: 0791892655 · FILLETTE IRANSUBIJE. This app does not initiate transfers; development checkout simulation moves no money.');
+db.prepare('INSERT OR IGNORE INTO marketplace_settings(key,value) VALUES(?,?)').run('airtel_money_instructions','');
+db.prepare('INSERT OR IGNORE INTO marketplace_settings(key,value) VALUES(?,?)').run('bank_transfer_instructions','');
 if (!db.pragma('table_info(users)').some(column => column.name === 'status')) {
   db.exec("ALTER TABLE users ADD COLUMN status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK(status IN ('ACTIVE','SUSPENDED'))");
 }
