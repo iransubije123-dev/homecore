@@ -91,3 +91,55 @@ th{font-size:11px}
 .pagination button,.price-filters button,.compare-toggle,.text-link{transition:color .2s ease,border-color .2s ease,background .2s ease}
 .search:focus-within{box-shadow:0 2px 0 rgba(84,123,105,.15)}
 @media(hover:hover){.nav a{position:relative}.nav a:after{content:'';position:absolute;left:0;right:100%;bottom:-7px;height:1px;background:#c77855;transition:right .2s ease}.nav a:hover:after{right:0}}
+
+/* Minimum legible type sizes for secondary copy and controls */
+.announcement,.search input,.search kbd,.bag-count,.sign-in,.user-pill,.eyebrow,.button-primary,.text-link,
+.avatar-stack span,.hero-note b,.hero-note small,.image-label span,.image-stamp,.hero-index,
+.benefits b,.benefits small,.category-overlay small,.shop-controls,.shop-controls select,.product-tag,.quick-add,
+.product-meta,.product-bottom,.product-bottom span,.empty-state button,.story-image span,.story-copy p,
+.newsletter p,.newsletter form input,.newsletter form small,.footer-main p,.footer-main a,.footer-main b,
+.socials a,.footer-bottom,.toast,.account-modal>p,.account-modal form label,.checkout-form label,
+.account-modal input,.checkout-form input,.signup-line,.signup-line button,.back-link,.cart-line b,
+.cart-line small,.delivery-note,.dash-hello small,.dash-side nav button,.dash-out,.dash-head,.dash-back,
+.stat-card span,.panel-heading button,.quick-links button,th,td,.row-actions button,.dash-cta,.dash-form label,
+.dash-form p,.dash-empty,.dash-hint,.dash-error,.compare-table dl,.assistant-form label,.tool-error,
+.assistant-total,.compare-toggle,.compare-launch,.quantity-control span,.review-form small,
+.edit-product-form>button[type=button],.simulation-check,.simulation-note,.saved-address-grid article,
+.saved-address-grid button,.payment-instructions{font-size:max(12px,.75rem)}
+.announcement{height:auto;min-height:38px;display:flex;align-items:center;justify-content:center;line-height:1.35;padding:8px 12px}
+.eyebrow{letter-spacing:.12em;line-height:1.45}
+.product-tag{line-height:1.25;padding:6px 8px}
+.hero-note small,.benefits small,.product-meta,.product-bottom span,.shop-controls,.dash-hello small,
+.stat-card span,.dash-empty,.dash-hint{color:#5d685f}
+.dash-form label,.account-modal form label,.checkout-form label,.assistant-form label{color:#48564d}
+.account-modal input::placeholder,.checkout-form input::placeholder,.dash-form input::placeholder,
+.dash-form textarea::placeholder,.search input::placeholder{color:#737d73;opacity:1}
+.row-actions button,.dash-side nav button,.quick-links button,.panel-heading button,.pagination button,
+.category-create button,.address-default{min-height:40px}
+.icon-button{min-width:40px;min-height:40px;display:inline-grid;place-items:center}
+@media(max-width:760px){
+ .announcement{font-size:12px;min-height:40px;letter-spacing:.08em}
+ .sign-in{font-size:12px;white-space:nowrap}
+ .topbar{gap:9px;padding:0 4%}
+ .search{min-width:40px}
+ .search input{min-width:0;font-size:12px}
+ .top-actions{gap:8px}
+ .benefits b,.benefits small{font-size:12px}
+ .section-heading>.text-link{font-size:12px;white-space:normal}
+ .product-tag,.quick-add,.product-meta,.product-bottom,.product-bottom span{font-size:12px}
+ .story-copy p,.newsletter p,.footer-main p,.footer-main a,.footer-bottom{font-size:12px}
+ .dash-head,.dash-side nav button,.dash-back{font-size:12px}
+ .dash-form label,.dash-form p,.dash-empty,.dash-hint,.dash-error{font-size:13px}
+ .dash-out{font-size:12px}
+ .table-wrap td,.row-actions button{font-size:12px}
+}
+.review-form select,.review-form textarea,.saved-address-select select{font-size:14px;line-height:1.45;min-height:44px}
+@media(max-width:760px){
+ .topbar{display:grid;grid-template-columns:40px minmax(0,1fr) auto;grid-template-rows:40px 40px;gap:8px 10px;height:auto;min-height:106px;padding:10px 4%;align-items:center}
+ .mobile-menu{grid-column:1;grid-row:1;display:grid}
+ .topbar>.brand{grid-column:2;grid-row:1;min-width:0}
+ .top-actions{grid-column:3;grid-row:1;justify-self:end;gap:7px;white-space:nowrap}
+ .search{grid-column:1/-1;grid-row:2;width:100%;min-width:0;max-width:none;height:40px;margin:0;padding:0 4px}
+ .search input{min-width:0}
+ .nav{top:100%;left:0;right:0;width:100%;z-index:5}
+}
