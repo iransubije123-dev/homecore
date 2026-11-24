@@ -1,11 +1,11 @@
 # HOME CORE
 
-HOME CORE is a Rwanda-focused home goods marketplace built as a React client and Express REST API backed by SQLite. Amounts are stored as integer RWF. The current foundation includes a responsive storefront, product discovery, account registration and login, seller registration data, server-side role checks, seller product submissions, admin approval endpoints, cart operations, transactional checkout, inventory movements, payments recorded as pending, and customer/seller order listings.
+HOME CORE is a Rwanda-focused home goods marketplace built as a React client and Express REST API backed by SQLite. Amounts are stored as integer RWF. The storefront supports search, sorting, product details, persistent wishlist, comparison, a rule-based budget assistant, newsletter signup, cart quantity changes, and checkout. Customers, sellers, and administrators have separate protected workspaces. Seller registration requires admin approval; product updates and uploaded images return to product moderation. Checkout creates seller-specific fulfillment records, delivery and pending payment records, reduces stock, and records inventory movements in one transaction. Customers can track/cancel eligible orders and review delivered purchases after moderation.
 
 ## Architecture
 
 - `client/`: React 18, React Router, Axios, Vite, and responsive CSS.
-- `server/`: Express API, validation with Zod, JWT authentication, bcryptjs password hashing, security headers, rate limits, and parameterized SQLite queries.
+- `server/`: Express API, validation with Zod, HTTP-only JWT cookies, bcryptjs password hashing, security headers, rate limits, image validation, and parameterized SQLite queries.
 - `server/src/database/schema.js`: idempotent SQLite schema setup. Foreign key enforcement and WAL are enabled at startup.
 - `server/src/database/seed.js`: creates the ten standard categories. It can create the first admin account from environment variables.
 
@@ -25,9 +25,9 @@ npm run db:seed -w server
 npm run dev
 ```
 
-The storefront is at <http://localhost:5173> and the API is at <http://localhost:4000>. SQLite defaults to `server/data/home-core.db`. Set `DATABASE_PATH` to change the database file location. Do not commit `.env`, database files, or uploads.
+The storefront is at <http://localhost:5173> and the API is at <http://localhost:4000>. SQLite defaults to `server/data/home-core.db`. Set `DATABASE_PATH` to change the database file location. Product image uploads are kept in `server/uploads`. Do not commit `.env`, database files, or uploads.
 
-To create the first administrator, set `HOMECORE_ADMIN_EMAIL` and `HOMECORE_ADMIN_PASSWORD` (at least 12 characters) in the environment before `npm run db:seed -w server`. The insert is idempotent; use a unique email and keep the password secret. Never ship production secrets in the client.
+To create the first administrator, set `HOMECORE_ADMIN_EMAIL` and `HOMECORE_ADMIN_PASSWORD` (at least 12 characters) in `server/.env` before `npm run db:seed -w server`. The insert is idempotent; use a unique email and keep the password secret. Never ship production secrets in the client.
 
 ## API outline
 
@@ -46,20 +46,45 @@ All endpoints are prefixed with `/api`; errors return `{ "error": "..." }`.
 | DELETE | `/cart/:productId` | Customer | Remove cart item |
 | POST | `/checkout` | Customer | Create order with delivery address and payment method |
 | GET | `/orders` | Signed in | Customer's orders or seller's authorized orders |
+| GET | `/orders/:id/items` | Owner / seller | Authorized order line items |
+| PATCH | `/orders/:id/cancel` | Customer | Cancel eligible order and restock inventory |
+| GET/POST/DELETE | `/wishlist[/:productId]` | Customer | Read and maintain wishlist |
+| GET | `/addresses` | Customer | List saved delivery addresses |
+| POST | `/products/:id/reviews` | Customer | Submit verified delivered-purchase review for moderation |
+| GET | `/compare?ids=1,2` | Public | Compare up to four products |
+| POST | `/assistant/recommendations` | Public | Budget and keyword-based product suggestions |
+| POST | `/newsletter` | Public | Persist newsletter subscription |
 | POST | `/products` | Approved seller | Submit product for admin review |
+| GET/PATCH | `/seller/products` | Seller | Read and update own product listings |
+| POST | `/seller/products/:id/image` | Seller | Upload JPEG, PNG, or WebP image (5 MB maximum) |
+| GET | `/dashboard/customer`, `/dashboard/seller` | Customer / seller | Database-backed dashboard summaries |
 | GET | `/admin/summary` | Admin | Database-backed marketplace counts |
+| GET | `/admin/users`, `/admin/products`, `/admin/orders`, `/admin/payments`, `/admin/reviews`, `/admin/audit-logs` | Admin | Marketplace management lists |
 | PATCH | `/admin/sellers/:id` | Admin | Approve/reject seller |
 | PATCH | `/admin/products/:id` | Admin | Activate/reject/archive product |
+| PATCH | `/admin/orders/:id`, `/admin/reviews/:id` | Admin | Advance order / moderate review |
+| GET/POST/PUT/DELETE | `/admin/categories[/:id]` | Admin | Manage product categories |
 
 Checkout re-reads prices and stock from SQLite, then creates the order, seller fulfillment rows, pending payment and delivery record, stock deductions, inventory movements, and cart clearing in one SQLite transaction. A pending payment is never represented as successful. Payment provider callbacks and verification are not connected.
 
 ## Current implementation boundaries
 
-This is a staged foundation, not a claim that every item in the larger marketplace brief is complete. Customer sign-up/login, catalog, cart, COD order creation, baseline seller/admin APIs, and the public storefront are connected. Product images currently use image URLs; a secure upload flow is still needed. Admin management pages and category CRUD, seller-facing dashboards, customer profile/address book, wishlist persistence, reviews submission, payment verification/provider integration, delivery tracking, reports, comparison, recommendations, and API/integration test coverage remain to be implemented. No demo products or fabricated statistics are inserted. The product grid will be empty until real products are approved and added.
+Payment provider integration and verified payment callbacks are not implemented because provider credentials are not available. Payments stay pending and revenue totals include only verified payments. Delivery records are created at checkout; carrier tracking/provider integration and delivery fee policy still need product decisions. The rule-based assistant and comparison are live, but generated catalog content is intentionally absent. No demo products or fabricated dashboard statistics are inserted; the storefront is empty until sellers add products and admins approve them.
+
+## Smoke checks
+
+With the API running and an administrator seeded, run:
+
+```sh
+HOMECORE_ADMIN_EMAIL=admin@example.rw HOMECORE_ADMIN_PASSWORD='your-admin-password' npm run test:smoke -w server
+```
+
+The suite exercises authentication, seller and product approval, search, wishlist, cart, checkout, order fulfillment, review moderation, comparison, recommendations, and newsletter signup. It uses uniquely named test records and removes them afterward.
 
 ## Security notes
 
 JWT secrets are server-only. Passwords are bcrypt hashed. SQL uses prepared statements. Zod validates write inputs, product prices/stock and checkout totals are taken from the database, seller/admin APIs enforce roles in Express, upload endpoints are not yet enabled, and sensitive admin approval writes create audit records. For a deployed environment, configure an explicit client origin, TLS, secret rotation, backups, and production monitoring before accepting real customer information.
+# HomeCare
 # HomeCare
 # HomeCare
 # HomeCare
