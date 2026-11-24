@@ -45,6 +45,7 @@ All endpoints are prefixed with `/api`; errors return `{ "error": "..." }`.
 | GET/POST | `/cart` | Customer | Read cart / add `{productId,quantity}` |
 | DELETE | `/cart/:productId` | Customer | Remove cart item |
 | POST | `/checkout` | Customer | Create order with delivery address and payment method |
+| GET | `/checkout/quote` | Customer | Database-backed subtotal, configured delivery fee, total, and COD availability |
 | GET | `/orders` | Signed in | Customer's orders or seller's authorized orders |
 | GET | `/orders/:id/items` | Owner / seller | Authorized order line items |
 | PATCH | `/orders/:id/cancel` | Customer | Cancel eligible order and restock inventory |
@@ -58,18 +59,22 @@ All endpoints are prefixed with `/api`; errors return `{ "error": "..." }`.
 | GET/PATCH | `/seller/products` | Seller | Read and update own product listings |
 | POST | `/seller/products/:id/image` | Seller | Upload JPEG, PNG, or WebP image (5 MB maximum) |
 | GET | `/dashboard/customer`, `/dashboard/seller` | Customer / seller | Database-backed dashboard summaries |
+| GET | `/seller/orders`, `/seller/orders/:id/details` | Seller | Own fulfillment work and its delivery details |
+| GET | `/seller/reviews`, `/seller/reports/sales` | Seller | Reviews and daily order value for own catalog |
 | GET | `/admin/summary` | Admin | Database-backed marketplace counts |
 | GET | `/admin/users`, `/admin/products`, `/admin/orders`, `/admin/payments`, `/admin/reviews`, `/admin/audit-logs` | Admin | Marketplace management lists |
 | PATCH | `/admin/sellers/:id` | Admin | Approve/reject seller |
 | PATCH | `/admin/products/:id` | Admin | Activate/reject/archive product |
 | PATCH | `/admin/orders/:id`, `/admin/reviews/:id` | Admin | Advance order / moderate review |
 | GET/POST/PUT/DELETE | `/admin/categories[/:id]` | Admin | Manage product categories |
+| GET/PATCH | `/admin/settings` | Admin | Set delivery fee and Cash on Delivery availability |
+| GET | `/admin/reports/sales`, `/admin/reports/inventory`, `/admin/recent-transactions` | Admin | Daily verified revenue, low stock, and recent payment records |
 
 Checkout re-reads prices and stock from SQLite, then creates the order, seller fulfillment rows, pending payment and delivery record, stock deductions, inventory movements, and cart clearing in one SQLite transaction. A pending payment is never represented as successful. Payment provider callbacks and verification are not connected.
 
 ## Current implementation boundaries
 
-Payment provider integration and verified payment callbacks are not implemented because provider credentials are not available. Payments stay pending and revenue totals include only verified payments. Delivery records are created at checkout; carrier tracking/provider integration and delivery fee policy still need product decisions. The rule-based assistant and comparison are live, but generated catalog content is intentionally absent. No demo products or fabricated dashboard statistics are inserted; the storefront is empty until sellers add products and admins approve them.
+Payment provider integration and verified payment callbacks are not implemented because provider credentials are not available. The checkout simulation clearly states no charge was sent; revenue totals include only verified payments. Admins configure a flat RWF delivery fee and Cash on Delivery availability; fee changes apply to new checkouts. Delivery records support manual tracking codes and seller-specific fulfillment; carrier integration remains a deployment-specific connection. The rule-based assistant and comparison are live, but generated catalog content is intentionally absent. No demo products or fabricated dashboard statistics are inserted; the storefront is empty until sellers add products and admins approve them.
 
 ## Smoke checks
 
