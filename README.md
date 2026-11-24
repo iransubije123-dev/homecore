@@ -61,3 +61,4 @@ This is a staged foundation, not a claim that every item in the larger marketpla
 
 JWT secrets are server-only. Passwords are bcrypt hashed. SQL uses prepared statements. Zod validates write inputs, product prices/stock and checkout totals are taken from the database, seller/admin APIs enforce roles in Express, upload endpoints are not yet enabled, and sensitive admin approval writes create audit records. For a deployed environment, configure an explicit client origin, TLS, secret rotation, backups, and production monitoring before accepting real customer information.
 # HomeCare
+# HomeCare
