@@ -1,0 +1,68 @@
+import 'dotenv/config';
+import { db } from '../src/database/schema.js';
+
+const base = process.env.API_URL || 'http://127.0.0.1:4000/api';
+const adminEmail = process.env.HOMECORE_ADMIN_EMAIL;
+const adminPassword = process.env.HOMECORE_ADMIN_PASSWORD;
+if (!adminEmail || !adminPassword) throw new Error('Set HOMECORE_ADMIN_EMAIL and HOMECORE_ADMIN_PASSWORD for smoke checks.');
+const tag = `${Date.now()}-${Math.random().toString(36).slice(2,7)}`;
+const sellerEmail = `hc-seller-${tag}@test.invalid`;
+const buyerEmail = `hc-buyer-${tag}@test.invalid`;
+const newsletterEmail = `hc-news-${tag}@test.invalid`;
+const ids = {seller:null,buyer:null,products:[],orders:[],reviews:[]};
+const check = (ok,message) => { if(!ok) throw new Error(`Smoke check failed: ${message}`); };
+async function call(route,{method='GET',body,jar}={}) {
+  const response=await fetch(base+route,{method,headers:{...(body?{'content-type':'application/json'}:{}),...(jar?{cookie:jar}:{})},body:body?JSON.stringify(body):undefined});
+  const cookie=response.headers.get('set-cookie')?.split(';')[0]||jar;
+  const text=await response.text();let data=null;try{data=text?JSON.parse(text):null}catch{data=text;}
+  if(!response.ok)throw new Error(`${method} ${route} returned ${response.status}: ${JSON.stringify(data)}`);
+  return {data,cookie,status:response.status};
+}
+function cleanup(){
+  const productMarks=ids.products.map(()=>'?').join(',');
+  const orderMarks=ids.orders.map(()=>'?').join(',');
+  const people=[ids.seller,ids.buyer].filter(Boolean);const userMarks=people.map(()=>'?').join(',');
+  if(!people.length)return;
+  db.transaction(()=>{
+    if(ids.products.length&&ids.orders.length){db.prepare(`DELETE FROM reviews WHERE product_id IN (${productMarks}) OR order_id IN (${orderMarks})`).run(...ids.products,...ids.orders)}
+    if(ids.orders.length){db.prepare(`DELETE FROM order_items WHERE order_id IN (${orderMarks})`).run(...ids.orders);db.prepare(`DELETE FROM seller_orders WHERE order_id IN (${orderMarks})`).run(...ids.orders);db.prepare(`DELETE FROM deliveries WHERE order_id IN (${orderMarks})`).run(...ids.orders);db.prepare(`DELETE FROM payments WHERE order_id IN (${orderMarks})`).run(...ids.orders);db.prepare(`DELETE FROM inventory_transactions WHERE order_id IN (${orderMarks})`).run(...ids.orders);db.prepare(`DELETE FROM orders WHERE id IN (${orderMarks})`).run(...ids.orders)}
+    db.prepare(`DELETE FROM audit_logs WHERE actor_id IN (${userMarks})`).run(...people);
+    db.prepare(`DELETE FROM inventory_transactions WHERE product_id IN (SELECT id FROM products WHERE seller_id IN (${userMarks}))`).run(...people);
+    db.prepare(`DELETE FROM wishlist_items WHERE wishlist_id IN (SELECT id FROM wishlists WHERE user_id IN (${userMarks}))`).run(...people);db.prepare(`DELETE FROM wishlists WHERE user_id IN (${userMarks})`).run(...people);
+    db.prepare(`DELETE FROM cart_items WHERE cart_id IN (SELECT id FROM carts WHERE user_id IN (${userMarks}))`).run(...people);db.prepare(`DELETE FROM carts WHERE user_id IN (${userMarks})`).run(...people);
+    db.prepare(`DELETE FROM addresses WHERE user_id IN (${userMarks})`).run(...people);
+    if(ids.products.length){db.prepare(`DELETE FROM product_images WHERE product_id IN (${productMarks})`).run(...ids.products);db.prepare(`DELETE FROM product_variants WHERE product_id IN (${productMarks})`).run(...ids.products);db.prepare(`DELETE FROM products WHERE id IN (${productMarks})`).run(...ids.products)}
+    db.prepare(`DELETE FROM seller_profiles WHERE user_id IN (${userMarks})`).run(...people);db.prepare(`DELETE FROM users WHERE id IN (${userMarks})`).run(...people);db.prepare('DELETE FROM newsletter_subscribers WHERE email=?').run(newsletterEmail);
+  })();
+}
+try {
+  check((await call('/health')).data.status==='ok','health endpoint');
+  const admin=await call('/auth/login',{method:'POST',body:{email:adminEmail,password:adminPassword}});const aj=admin.cookie;check(admin.data.user.role==='ADMIN'&&aj,'HTTP-only admin login');
+  const categories=(await call('/categories')).data;check(categories.length>=10,'category seed');
+  await call('/auth/register',{method:'POST',body:{name:'Smoke Seller',email:sellerEmail,password:'SmokeSellerPass-2026',role:'SELLER',businessName:'Smoke Home'}});
+  const seller=await call('/auth/login',{method:'POST',body:{email:sellerEmail,password:'SmokeSellerPass-2026'}});const sj=seller.cookie;
+  let denied=false;try{await call('/products',{method:'POST',jar:sj,body:{name:'Smoke Kettle',categoryId:categories[0].id,priceRwf:75000,stock:4}})}catch(e){denied=String(e).includes('403');}check(denied,'pending seller cannot list products');
+  const sellerRow=(await call('/admin/users?role=SELLER',{jar:aj})).data.find(x=>x.email===sellerEmail);ids.seller=sellerRow.id;
+  await call(`/admin/sellers/${ids.seller}`,{method:'PATCH',jar:aj,body:{status:'APPROVED'}});
+  const products=[];
+  for(const [name,categoryId,priceRwf] of [['Smoke kitchen kettle',categories[0].id,75000],['Smoke reading lamp',categories[5].id,50000]]){
+    const p=(await call('/products',{method:'POST',jar:sj,body:{name,categoryId,description:'Smoke test product for a home.',priceRwf,stock:4}})).data;ids.products.push(p.id);products.push(p);await call(`/admin/products/${p.id}`,{method:'PATCH',jar:aj,body:{status:'ACTIVE'}});
+  }
+  await call('/auth/register',{method:'POST',body:{name:'Smoke Buyer',email:buyerEmail,password:'SmokeBuyerPass-2026'}});
+  const buyer=await call('/auth/login',{method:'POST',body:{email:buyerEmail,password:'SmokeBuyerPass-2026'}});const bj=buyer.cookie;
+  ids.buyer=db.prepare('SELECT id FROM users WHERE email=?').get(buyerEmail).id;
+  check((await call('/products?q=kettle')).data.products.some(p=>p.id===products[0].id),'catalog search');
+  await call(`/wishlist/${products[0].id}`,{method:'POST',jar:bj});check((await call('/wishlist',{jar:bj})).data.length===1,'wishlist write/read');
+  await call('/cart',{method:'POST',jar:bj,body:{productId:products[0].id,quantity:2}});await call(`/cart/${products[0].id}`,{method:'PUT',jar:bj,body:{quantity:1}});check((await call('/cart',{jar:bj})).data.subtotal===75000,'cart quantity and total');
+  check((await call(`/compare?ids=${products.map(p=>p.id).join(',')}`)).data.length===2,'comparison data');
+  check((await call('/assistant/recommendations',{method:'POST',body:{need:'kitchen kettle',budgetRwf:100000}})).data.products.length>0,'budget assistant');
+  const order=(await call('/checkout',{method:'POST',jar:bj,body:{method:'Cash on Delivery',address:{label:'Home',phone:'+250700000000',province:'Kigali City',district:'Gasabo'}}})).data;ids.orders.push(order.orderId);const saved=(await call('/addresses',{jar:bj})).data;check(saved.length===1,'checkout saved delivery address');
+  await call(`/seller/orders/${order.orderId}`,{method:'PATCH',jar:sj,body:{status:'PROCESSING'}});await call(`/seller/orders/${order.orderId}`,{method:'PATCH',jar:sj,body:{status:'SHIPPED'}});
+  await call('/cart',{method:'POST',jar:bj,body:{productId:products[1].id,quantity:1}});const simulated=(await call('/checkout',{method:'POST',jar:bj,body:{method:'MTN MoMo',simulated:true,addressId:saved[0].id,address:{label:'Home',phone:'+250700000000',province:'Kigali City',district:'Gasabo'}}})).data;ids.orders.push(simulated.orderId);check(simulated.message.includes('no payment was sent'), 'simulated payment is clearly unverified');check((await call('/admin/payments',{jar:aj})).data.some(p=>p.order_id===simulated.orderId&&p.status==='SIMULATED'),'simulation payment record');await call(`/orders/${simulated.orderId}/cancel`,{method:'PATCH',jar:bj,body:{}});check((await call('/admin/deliveries',{jar:aj})).data.some(d=>d.order_id===order.orderId),'delivery record created');
+  for(const status of ['CONFIRMED','PROCESSING','SHIPPED','DELIVERED'])await call(`/admin/orders/${order.orderId}`,{method:'PATCH',jar:aj,body:{status}});
+  await call(`/products/${products[0].id}/reviews`,{method:'POST',jar:bj,body:{orderId:order.orderId,rating:5,comment:'Works well for home use.'}});
+  const review=(await call('/admin/reviews',{jar:aj})).data.find(x=>x.product_id===products[0].id);check(review,'verified buyer review is queued');ids.reviews.push(review.id);
+  await call(`/admin/reviews/${review.id}`,{method:'PATCH',jar:aj,body:{status:'VISIBLE'}});check((await call(`/products/${products[0].id}`)).data.review_count===1,'moderated review appears');
+  await call('/newsletter',{method:'POST',body:{email:newsletterEmail}});
+  console.log('HOME CORE smoke checks passed: authentication, approval gates, product approval/search, wishlist, cart/checkout, order fulfillment, review moderation, compare, recommendations, newsletter.');
+} finally { cleanup(); db.close(); }
