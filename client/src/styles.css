@@ -380,6 +380,7 @@ th{font-size:11px}
 .contact-feedback{display:flex;align-items:center;gap:8px;margin:0;font-size:13px}
 .contact-feedback.is-error{color:#a3483c}
 .contact-feedback.is-success{color:#42664a}
+.account-form-error{margin:12px 0 0;color:#a3483c;font-size:12px;text-align:center}
 .contact-message-meta{display:grid;gap:6px;margin:0 0 18px;color:#718075;font-size:12px}
 .contact-message-meta a{color:#56705b}
 .contact-message-body{padding:16px;border-radius:7px;background:#f5f7f3;color:#4e6052;font-size:13px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
