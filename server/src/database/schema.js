@@ -56,12 +56,12 @@ CREATE TRIGGER IF NOT EXISTS prevent_demo_product_orders
 BEFORE INSERT ON order_items
 WHEN NEW.product_id IS NOT NULL AND EXISTS (SELECT 1 FROM products WHERE id=NEW.product_id AND is_demo=1)
 BEGIN
-  SELECT RAISE(ABORT, 'Demo preview products are for display only and cannot be purchased.');
+  SELECT RAISE(ABORT, 'Demo preview products cannot be checked out.');
 END;
 CREATE TRIGGER IF NOT EXISTS prevent_demo_product_order_updates
 BEFORE UPDATE OF product_id ON order_items
 WHEN NEW.product_id IS NOT NULL AND EXISTS (SELECT 1 FROM products WHERE id=NEW.product_id AND is_demo=1)
 BEGIN
-  SELECT RAISE(ABORT, 'Demo preview products are for display only and cannot be purchased.');
+  SELECT RAISE(ABORT, 'Demo preview products cannot be checked out.');
 END;
 `);

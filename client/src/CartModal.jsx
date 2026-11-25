@@ -148,6 +148,7 @@ export default function CartModal({ money, notify, onClose, onCount }) {
   const paymentReady = method === 'Cash on Delivery'
     || Boolean(quote?.paymentInstructions?.[method]?.trim())
     || simulated;
+  const hasDemoItems = Boolean(cart?.items?.some(item => item.is_demo));
 
   return (
     <section className="cart-modal" role="dialog" aria-modal="true" aria-labelledby="cart-title" onClick={event => event.stopPropagation()}>
@@ -235,7 +236,9 @@ export default function CartModal({ money, notify, onClose, onCount }) {
               return <div className={`cart-line${busy ? ' is-updating' : ''}`} key={item.product_id}>
                 <img src={item.image_url || `/images/category-living.jpg`} alt={item.name} onError={event => { event.currentTarget.onerror = null; event.currentTarget.src = '/images/category-living.jpg'; }} />
                 <div>
-                  <b>{item.name}</b><small>{money(item.price_rwf)}</small>
+                  <b>{item.name}</b>
+                  {item.is_demo && <small>DEMO PREVIEW · checkout disabled</small>}
+                  <small>{money(item.price_rwf)}</small>
                   <div className="quantity-control">
                     <button disabled={busy || item.quantity <= 1} onClick={() => updateQuantity(item.product_id, item.quantity - 1)} aria-label={`Decrease ${item.name} quantity`}>−</button>
                     <span aria-live="polite">{item.quantity}</span>
@@ -247,9 +250,10 @@ export default function CartModal({ money, notify, onClose, onCount }) {
               </div>;
             })}
           </div>
+          {hasDemoItems && <p className="cart-inline-note" role="status">Demo items can be added to your bag, but sample pricing and stock cannot be ordered. Remove demo items to continue to checkout.</p>}
           <div className="cart-total"><span>Subtotal</span><b>{money(cart.subtotal)}</b></div>
           <p className="delivery-note">Delivery costs are shown before you place the order.</p>
-          <button className="button-primary checkout-button" onClick={() => setCheckout(true)}>Continue to delivery <ArrowRight size={16} /></button>
+          <button className="button-primary checkout-button" disabled={hasDemoItems} onClick={() => setCheckout(true)}>{hasDemoItems ? 'Remove demo items to continue' : 'Continue to delivery'} <ArrowRight size={16} /></button>
         </>
       )}
     </section>

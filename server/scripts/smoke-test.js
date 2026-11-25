@@ -58,9 +58,9 @@ try {
   const buyer=await call('/auth/login',{method:'POST',body:{email:buyerEmail,password:'SmokeBuyerPass-2026'}});const bj=buyer.cookie;
   ids.buyer=db.prepare('SELECT id FROM users WHERE email=?').get(buyerEmail).id;
   const demoProduct=demoProducts[0];
-  await call('/cart',{method:'POST',jar:bj,body:{productId:demoProduct.id,quantity:1},expectedStatus:409});
-  const previewCart=db.prepare('INSERT INTO carts(user_id) VALUES(?) ON CONFLICT(user_id) DO UPDATE SET updated_at=CURRENT_TIMESTAMP RETURNING id').get(ids.buyer);
-  db.prepare('INSERT INTO cart_items(cart_id,product_id,quantity) VALUES(?,?,1)').run(previewCart.id,demoProduct.id);
+  await call('/cart',{method:'POST',jar:bj,body:{productId:demoProduct.id,quantity:1},expectedStatus:201});
+  check((await call('/cart',{jar:bj})).data.items.some(item=>item.product_id===demoProduct.id&&item.is_demo===1),'demo preview appears in the customer basket');
+  const previewCart=db.prepare('SELECT id FROM carts WHERE user_id=?').get(ids.buyer);
   await call('/checkout/quote',{jar:bj,expectedStatus:409});
   await call('/checkout',{method:'POST',jar:bj,body:{method:'Cash on Delivery',address:{label:'Home',phone:'+250700000000',province:'Kigali City',district:'Gasabo'}},expectedStatus:409});
   check(db.prepare('SELECT COUNT(*) n FROM orders WHERE user_id=?').get(ids.buyer).n===0,'demo preview cannot create orders');

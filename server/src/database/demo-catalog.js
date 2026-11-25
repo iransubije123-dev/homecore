@@ -12,16 +12,16 @@ const categories = [
 ];
 
 const products = [
-  ['kitchen-appliances', 'Ceramic Electric Kettle', 'A clean-lined kettle for a considered kitchen. Demo preview listing only; not real inventory and cannot be purchased.', 48000, 7, '/images/category-kitchen.jpg'],
-  ['home-furniture', 'Handwoven Accent Chair', 'A sample accent chair to preview the HOME CORE furniture collection. Demo preview only; not real inventory and cannot be purchased.', 135000, 3, '/images/category-living.jpg'],
-  ['cleaning-equipment', 'Microfiber Mop Set', 'A practical cleaning essential shown as a sample listing. Demo preview only; not real inventory and cannot be purchased.', 25000, 8, '/images/home-story.jpg'],
-  ['bathroom-accessories', 'Cotton Bath Towel Set', 'Soft neutral towels for a calm bathroom. Demo preview only; not real inventory and cannot be purchased.', 32000, 10, '/images/category-bathroom.jpg'],
-  ['home-decoration', 'Linen Cushion Cover Set', 'Textured cushion covers to bring a room together. Demo preview only; not real inventory and cannot be purchased.', 27000, 6, '/images/category-decor.jpg'],
-  ['electrical-appliances', 'Rechargeable Table Fan', 'A compact fan for everyday comfort. Demo preview only; not real inventory and cannot be purchased.', 65000, 4, '/images/category-kitchen.jpg'],
-  ['kitchen-utensils', 'Stoneware Dinnerware Set', 'A sample stoneware set for shared meals. Demo preview only; not real inventory and cannot be purchased.', 54000, 5, '/images/category-kitchen.jpg'],
-  ['bedding-products', 'Cotton Bedding Set', 'A breathable bedding set in a relaxed neutral palette. Demo preview only; not real inventory and cannot be purchased.', 82000, 5, '/images/category-bedroom.jpg'],
-  ['storage-products', 'Woven Storage Basket Set', 'Versatile baskets for keeping everyday essentials in order. Demo preview only; not real inventory and cannot be purchased.', 24000, 8, '/images/category-bedroom.jpg'],
-  ['home-safety-products', 'Home Safety Smoke Alarm', 'A sample safety essential for the home. Demo preview only; not real inventory and cannot be purchased.', 42000, 4, '/images/home-story.jpg'],
+  ['kitchen-appliances', 'Ceramic Electric Kettle', 'A clean-lined kettle for a considered kitchen. Demo preview listing with sample pricing and stock; checkout is disabled for demo items.', 48000, 7, '/images/category-kitchen.jpg'],
+  ['home-furniture', 'Handwoven Accent Chair', 'A sample accent chair to preview the HOME CORE furniture collection. Demo listing with illustrative pricing and stock; checkout is disabled.', 135000, 3, '/images/category-living.jpg'],
+  ['cleaning-equipment', 'Microfiber Mop Set', 'A practical cleaning essential shown as a sample listing. Demo pricing and stock are illustrative; checkout is disabled.', 25000, 8, '/images/home-story.jpg'],
+  ['bathroom-accessories', 'Cotton Bath Towel Set', 'Soft neutral towels for a calm bathroom. Demo listing with sample pricing and stock; checkout is disabled.', 32000, 10, '/images/category-bathroom.jpg'],
+  ['home-decoration', 'Linen Cushion Cover Set', 'Textured cushion covers to bring a room together. Demo pricing and stock are illustrative; checkout is disabled.', 27000, 6, '/images/category-decor.jpg'],
+  ['electrical-appliances', 'Rechargeable Table Fan', 'A compact fan for everyday comfort. Demo listing with sample pricing and stock; checkout is disabled.', 65000, 4, '/images/category-kitchen.jpg'],
+  ['kitchen-utensils', 'Stoneware Dinnerware Set', 'A sample stoneware set for shared meals. Demo pricing and stock are illustrative; checkout is disabled.', 54000, 5, '/images/category-kitchen.jpg'],
+  ['bedding-products', 'Cotton Bedding Set', 'A breathable bedding set in a relaxed neutral palette. Demo listing with sample pricing and stock; checkout is disabled.', 82000, 5, '/images/category-bedroom.jpg'],
+  ['storage-products', 'Woven Storage Basket Set', 'Versatile baskets for keeping everyday essentials in order. Demo pricing and stock are illustrative; checkout is disabled.', 24000, 8, '/images/category-bedroom.jpg'],
+  ['home-safety-products', 'Home Safety Smoke Alarm', 'A sample safety essential for the home. Demo listing with illustrative pricing and stock; checkout is disabled.', 42000, 4, '/images/home-story.jpg'],
 ];
 
 export function ensureDemoCatalog(db) {

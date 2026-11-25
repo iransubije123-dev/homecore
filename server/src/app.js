@@ -49,12 +49,12 @@ app.post('/api/auth/login',(req,res)=>{const v=z.object({email:z.string().email(
 app.post('/api/auth/logout',(_req,res)=>{res.clearCookie('homecore',{httpOnly:true,sameSite:'lax',secure:process.env.NODE_ENV==='production'});res.status(204).end();});
 app.get('/api/auth/me',authenticate,(req,res)=>res.json(req.user));
 app.patch('/api/auth/me',authenticate,(req,res)=>{const v=z.object({name:z.string().trim().min(2).max(80),email:z.string().email().max(150)}).safeParse(req.body);if(!v.success)return res.status(400).json({error:'Enter a valid name and email.'});try{db.prepare('UPDATE users SET name=?,email=? WHERE id=?').run(v.data.name,v.data.email,req.user.id);const profile={id:req.user.id,...v.data,role:req.user.role};const token=jwt.sign(profile,process.env.JWT_SECRET,{expiresIn:'7d'});res.cookie('homecore',token,{httpOnly:true,sameSite:'lax',secure:process.env.NODE_ENV==='production',maxAge:7*24*60*60*1000});res.json(profile);}catch(e){if(e.code==='SQLITE_CONSTRAINT_UNIQUE')return res.status(409).json({error:'That email is already in use.'});throw e;}});
-app.get('/api/cart',authenticate,(req,res)=>{const cart=db.prepare('SELECT id FROM carts WHERE user_id=?').get(req.user.id); if(!cart)return res.json({items:[],subtotal:0});const items=db.prepare("SELECT ci.quantity,p.id product_id,p.name,p.price_rwf,p.stock,p.image_url FROM cart_items ci JOIN products p ON p.id=ci.product_id WHERE ci.cart_id=? AND p.status='ACTIVE' AND (p.seller_id IS NULL OR EXISTS (SELECT 1 FROM users u WHERE u.id=p.seller_id AND u.status='ACTIVE'))").all(cart.id);res.json({items,subtotal:items.reduce((s,i)=>s+i.price_rwf*i.quantity,0)});});
+app.get('/api/cart',authenticate,(req,res)=>{const cart=db.prepare('SELECT id FROM carts WHERE user_id=?').get(req.user.id); if(!cart)return res.json({items:[],subtotal:0});const items=db.prepare("SELECT ci.quantity,p.id product_id,p.name,p.price_rwf,p.stock,p.image_url,p.is_demo FROM cart_items ci JOIN products p ON p.id=ci.product_id WHERE ci.cart_id=? AND p.status='ACTIVE' AND (p.seller_id IS NULL OR EXISTS (SELECT 1 FROM users u WHERE u.id=p.seller_id AND u.status='ACTIVE'))").all(cart.id);res.json({items,subtotal:items.reduce((s,i)=>s+i.price_rwf*i.quantity,0)});});
 app.get('/api/checkout/quote',authenticate,allow('CUSTOMER'),(req,res)=>{
  const cart=db.prepare('SELECT id FROM carts WHERE user_id=?').get(req.user.id);
  const items=cart?db.prepare("SELECT ci.quantity,p.price_rwf,p.stock,p.is_demo FROM cart_items ci JOIN products p ON p.id=ci.product_id WHERE ci.cart_id=? AND p.status='ACTIVE' AND (p.seller_id IS NULL OR EXISTS (SELECT 1 FROM users u WHERE u.id=p.seller_id AND u.status='ACTIVE'))").all(cart.id):[];
  if(!items.length)return res.status(409).json({error:'Your basket is empty.'});
- if(items.some(item=>item.is_demo))return res.status(409).json({error:'Demo preview products are for display only and cannot be purchased. Remove them from your basket.'});
+ if(items.some(item=>item.is_demo))return res.status(409).json({error:'Demo preview products can be added to your bag, but cannot be checked out. Remove them before ordering other products.'});
  if(items.some(item=>item.quantity>item.stock))return res.status(409).json({error:'A basket quantity is no longer available.'});
  const subtotal=items.reduce((total,item)=>total+item.price_rwf*item.quantity,0);
  const deliveryFeeRwf=Number(setting('delivery_fee_rwf'));
@@ -63,9 +63,8 @@ app.get('/api/checkout/quote',authenticate,allow('CUSTOMER'),(req,res)=>{
 app.post('/api/cart',authenticate,allow('CUSTOMER'),(req,res)=>{
  const v=z.object({productId:z.number().int().positive(),quantity:z.number().int().positive().max(50).default(1)}).safeParse(req.body);
  if(!v.success)return res.status(400).json({error:'Invalid product or quantity.'});
- const product=db.prepare("SELECT id,stock,is_demo FROM products WHERE id=? AND status='ACTIVE' AND (seller_id IS NULL OR EXISTS (SELECT 1 FROM users u WHERE u.id=products.seller_id AND u.status='ACTIVE'))").get(v.data.productId);
+ const product=db.prepare("SELECT id,stock FROM products WHERE id=? AND status='ACTIVE' AND (seller_id IS NULL OR EXISTS (SELECT 1 FROM users u WHERE u.id=products.seller_id AND u.status='ACTIVE'))").get(v.data.productId);
  if(!product)return res.status(404).json({error:'Product is unavailable.'});
- if(product.is_demo)return res.status(409).json({error:'Demo preview products are for display only and cannot be purchased.'});
  const cart=db.prepare('INSERT INTO carts(user_id) VALUES(?) ON CONFLICT(user_id) DO UPDATE SET updated_at=CURRENT_TIMESTAMP RETURNING id').get(req.user.id);
  const row=db.prepare('SELECT quantity FROM cart_items WHERE cart_id=? AND product_id=?').get(cart.id,product.id);
  if((row?.quantity||0)+v.data.quantity>product.stock)return res.status(409).json({error:'There is not enough stock for that quantity.'});

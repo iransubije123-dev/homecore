@@ -133,10 +133,10 @@ export function AssistantPage() {
                 </div>
                 <div className="product-meta">{product.category}</div>
                 <h3>{product.name}</h3>
-                <div className="product-bottom"><b>{cash(product.price_rwf)}</b><span>{product.is_demo ? 'Preview only' : `${product.stock} available`}</span></div>
-                <button className="button-primary assistant-add" disabled={!product.stock || product.is_demo || addingProduct === product.id} onClick={() => addToBag(product)}>
+                <div className="product-bottom"><b>{cash(product.price_rwf)}</b><span>{product.is_demo ? `Demo listing · ${product.stock} sample units` : `${product.stock} available`}</span></div>
+                <button className="button-primary assistant-add" disabled={!product.stock || addingProduct === product.id} onClick={() => addToBag(product)}>
                   <ShoppingBag size={15} />
-                  {product.is_demo ? 'Preview only' : !product.stock ? 'Sold out' : addingProduct === product.id ? 'Adding…' : addedProducts.has(product.id) ? 'Add another' : 'Add to bag'}
+                  {!product.stock ? 'Sold out' : addingProduct === product.id ? 'Adding…' : addedProducts.has(product.id) ? 'Add another' : 'Add to bag'}
                 </button>
               </article>
             ))}

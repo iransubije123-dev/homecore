@@ -7,7 +7,7 @@ HOME CORE is a Rwanda-focused home goods marketplace built as a React client and
 - `client/`: React 18, React Router, Axios, Vite, and responsive CSS.
 - `server/`: Express API, validation with Zod, HTTP-only JWT cookies, bcryptjs password hashing, security headers, rate limits, image validation, and parameterized SQLite queries.
 - `server/src/database/schema.js`: idempotent SQLite schema setup. Foreign key enforcement and WAL are enabled at startup.
-- `server/src/database/demo-catalog.js`: idempotently adds ten clearly labeled demo preview products and their categories. The API initializes these on startup; demo items are visible but cannot be purchased.
+- `server/src/database/demo-catalog.js`: idempotently adds ten clearly labeled demo preview products and their categories. Demo items can be added to a bag but cannot be checked out.
 - `server/src/database/seed.js`: initializes the demo catalog. It can create the first admin account from environment variables.
 
 ## Run locally
