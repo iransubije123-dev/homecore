@@ -553,3 +553,47 @@ th{font-size:11px}
 .product-bottom{margin-top:auto;padding-top:9px}
 .socials{display:none}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* Use the same navy-and-copper identity across every role workspace. */
+.dashboard{background:#f3f5f8;color:#23344d}
+.dash-side{background:#172a46;border-color:#263a57;color:#e8edf5}
+.dash-side>.brand,.dash-side .brand-light{color:#f3f6fb}
+.dash-side .brand-mark{background:#f3f6fb;color:#172a46}
+.dash-hello{border-color:#30425d}
+.dash-hello .eyebrow,.dash-nav-label{color:#aebbd0}
+.dash-hello>b,.dash-account-card b{color:#f3f6fb}
+.dash-hello small,.dash-account-card small{color:#bac5d5}
+.dash-side nav button{color:#c3cede}
+.dash-side nav button.active{background:#263c5c;color:#fff;box-shadow:inset 3px 0 #c87b50}
+.dash-side nav button:hover:not(.active){background:#203653;color:#fff}
+.dash-side nav button>small{background:#f4e4d8;color:#8f4e2d}
+.dash-account-card{border-color:#30425d}
+.dash-avatar{background:#e5eaf2;color:#253b5b}
+.dash-side .dash-out{color:#c5cfdd}
+.dash-side .dash-out:hover{background:#503b3c;color:#fff}
+.dashboard .dash-main{background:#f3f5f8}
+.dash-head{position:sticky;top:0;z-index:4;border-color:#e1e6ee;box-shadow:0 3px 14px rgba(27,43,66,.04)}
+.dash-breadcrumb b,.dash-title h1{color:#1d2b42}
+.dash-title>div>p{color:#647187}
+.stat-card,.dash-panel{border-color:#e1e6ee;border-radius:12px;box-shadow:0 5px 18px rgba(26,42,66,.045)}
+.stat-card-top>span{color:#53647d}
+.stat-card-top i,.queue-icon,.empty-state-icon,.review-product-icon,.address-card-icon,.discovery-icon{background:#eff2f8;color:#405d83}
+.stat-card>b{color:#1d2b42}
+.stat-card>small,.review-queue small,.customer-shortcuts small{color:#718096}
+.panel-heading h2,.form-heading h2{color:#223650}
+.table-wrap{border-color:#e1e6ee;border-radius:10px;box-shadow:0 5px 18px rgba(26,42,66,.035)}
+.table-wrap th{background:#f1f3f7;color:#52637c}
+.table-wrap td{border-color:#edf0f5;color:#46566f}
+.table-wrap tr:hover td{background:#f8f9fb}
+.row-actions button{border-color:#dbe2ed;background:#f7f8fb;color:#344f74}
+.row-actions button:hover{border-color:#b8c6da;background:#edf1f7}
+.dash-form,.category-create{border-color:#e1e6ee;border-radius:12px;box-shadow:0 5px 18px rgba(26,42,66,.04)}
+.dash-form input:focus,.dash-form textarea:focus,.dash-form select:focus,.review-form select:focus,.review-form textarea:focus{outline:2px solid #55749a55;border-color:#55749a}
+.dash-hint{border-color:#dfe6f0;background:#f6f8fb;color:#53647d}
+.dash-hint svg{color:#55749a}
+.dash-refresh{color:#344e72}
+.dash-refresh:hover:not(:disabled){background:#f4f6fa;border-color:#cdd7e6}
+.quick-links button,.customer-shortcuts>button{color:#344e72}
+.seller-status-card{border-color:#dfe6f0;background:#f7f9fc}
+.seller-status-icon{background:#e9eef6;color:#405d83}
+@media(max-width:760px){.dash-side{background:#172a46}.dash-head{position:sticky;top:0}}
