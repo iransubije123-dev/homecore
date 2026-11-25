@@ -5,7 +5,13 @@ import { api, apiErrorMessage } from './api.js';
 
 export default function ContactPage() {
   const [searchParams] = useSearchParams();
-  const topics = { shipping: 'Shipping & delivery', returns: 'Returns & exchanges', care: 'Product care' };
+  const topics = {
+    shipping: 'Shipping & delivery',
+    returns: 'Returns & exchanges',
+    care: 'Product care',
+    privacy: 'Privacy question',
+    terms: 'Terms of service question',
+  };
   const [subject, setSubject] = useState(() => topics[searchParams.get('topic')] || '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');

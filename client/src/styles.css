@@ -597,3 +597,8 @@ th{font-size:11px}
 .seller-status-card{border-color:#dfe6f0;background:#f7f9fc}
 .seller-status-icon{background:#e9eef6;color:#405d83}
 @media(max-width:760px){.dash-side{background:#172a46}.dash-head{position:sticky;top:0}}
+.tool-products .product-card{padding:10px}
+.assistant-add{width:100%;min-height:42px;margin-top:12px;border-radius:6px}
+.assistant-add:disabled{cursor:not-allowed;opacity:.65}
+.tool-error a{display:inline-block;margin-left:5px;color:#344e72;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:760px){.category-card:last-child{display:block}}
