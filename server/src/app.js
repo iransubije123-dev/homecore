@@ -17,7 +17,7 @@ import { authenticate, allow } from './middleware/auth.js';
 export const app = express();
 app.use(helmet({contentSecurityPolicy:{directives:{...helmet.contentSecurityPolicy.getDefaultDirectives(),'img-src':["'self'",'data:','https://images.unsplash.com'],'style-src':["'self'","'unsafe-inline'",'https://fonts.googleapis.com'],'font-src':["'self'",'data:','https://fonts.gstatic.com']}}})); app.use(cors({origin:process.env.CLIENT_ORIGIN || 'http://localhost:5173',credentials:true}));
 app.use(express.json({limit:'1mb'})); app.use(cookieParser()); app.use(morgan('tiny'));
-const uploadDir=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../uploads');fs.mkdirSync(uploadDir,{recursive:true});
+const uploadDir=process.env.UPLOAD_DIR?path.resolve(process.env.UPLOAD_DIR):path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../uploads');fs.mkdirSync(uploadDir,{recursive:true});
 const upload=multer({storage:multer.diskStorage({destination:uploadDir,filename:(_req,file,cb)=>cb(null,`${Date.now()}-${Math.random().toString(36).slice(2)}${({ 'image/jpeg':'.jpg','image/png':'.png','image/webp':'.webp' })[file.mimetype]||'.img'}`)}),limits:{fileSize:5*1024*1024,files:5},fileFilter:(_req,file,cb)=>cb(null,['image/jpeg','image/png','image/webp'].includes(file.mimetype))});
 app.use('/uploads',express.static(uploadDir,{fallthrough:false,maxAge:'1d'}));
 app.use('/api/auth',rateLimit({windowMs:15*60*1000,limit:30,standardHeaders:true,legacyHeaders:false}));
