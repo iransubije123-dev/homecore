@@ -21,6 +21,7 @@ const uploadDir=process.env.UPLOAD_DIR?path.resolve(process.env.UPLOAD_DIR):path
 const upload=multer({storage:multer.diskStorage({destination:uploadDir,filename:(_req,file,cb)=>cb(null,`${Date.now()}-${Math.random().toString(36).slice(2)}${({ 'image/jpeg':'.jpg','image/png':'.png','image/webp':'.webp' })[file.mimetype]||'.img'}`)}),limits:{fileSize:5*1024*1024,files:5},fileFilter:(_req,file,cb)=>cb(null,['image/jpeg','image/png','image/webp'].includes(file.mimetype))});
 app.use('/uploads',express.static(uploadDir,{fallthrough:false,maxAge:'1d'}));
 app.use('/api/auth',rateLimit({windowMs:15*60*1000,limit:30,standardHeaders:true,legacyHeaders:false}));
+app.get('/',(_req,res)=>res.json({status:'ok',service:'HOME CORE API',health:'/api/health'}));
 const setting=(key,fallback='0')=>db.prepare('SELECT value FROM marketplace_settings WHERE key=?').get(key)?.value??fallback;
 const publicProduct = `SELECT p.*, c.name category, u.name seller, (SELECT COALESCE(SUM(oi.quantity),0) FROM order_items oi JOIN orders so ON so.id=oi.order_id WHERE oi.product_id=p.id AND so.status!='CANCELLED') popularity, COALESCE(ROUND(AVG(r.rating),1),0) rating, COUNT(DISTINCT r.id) review_count FROM products p JOIN categories c ON c.id=p.category_id LEFT JOIN users u ON u.id=p.seller_id LEFT JOIN reviews r ON r.product_id=p.id AND r.status='VISIBLE'`;
 app.get('/api/health',(_,res)=>res.json({status:'ok',service:'HOME CORE API'}));
