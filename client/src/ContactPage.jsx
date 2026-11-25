@@ -1,9 +1,12 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, Clock3, Mail, MapPin } from 'lucide-react';
 import { api, apiErrorMessage } from './api.js';
 
 export default function ContactPage() {
+  const [searchParams] = useSearchParams();
+  const topics = { shipping: 'Shipping & delivery', returns: 'Returns & exchanges', care: 'Product care' };
+  const [subject, setSubject] = useState(() => topics[searchParams.get('topic')] || '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -18,6 +21,7 @@ export default function ContactPage() {
       const response = await api.post('/contact', Object.fromEntries(new FormData(form).entries()));
       setSuccess(response.data.message);
       form.reset();
+      setSubject('');
     } catch (requestError) {
       setError(apiErrorMessage(requestError, 'Your message could not be sent. Please try again.'));
     } finally {
@@ -48,7 +52,7 @@ export default function ContactPage() {
           <label>Your name<input name="name" autoComplete="name" minLength="2" maxLength="80" required /></label>
           <label>Email address<input name="email" type="email" autoComplete="email" maxLength="150" required /></label>
           <label>Phone number <span>(optional)</span><input name="phone" type="tel" autoComplete="tel" maxLength="30" /></label>
-          <label>Subject<input name="subject" minLength="3" maxLength="120" required /></label>
+          <label>Subject<input name="subject" value={subject} onChange={event => setSubject(event.target.value)} minLength="3" maxLength="120" required /></label>
           <label>How can we help?<textarea name="message" rows="5" minLength="10" maxLength="3000" required /></label>
           {error && <p className="contact-feedback is-error" role="alert">{error}</p>}
           {success && <p className="contact-feedback is-success" role="status"><Check size={16} />{success}</p>}
