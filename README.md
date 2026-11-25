@@ -62,7 +62,7 @@ All endpoints are prefixed with `/api`; errors return `{ "error": "..." }`.
 | GET | `/seller/orders`, `/seller/orders/:id/details` | Seller | Own fulfillment work and its delivery details |
 | GET | `/seller/reviews`, `/seller/reports/sales` | Seller | Reviews and daily order value for own catalog |
 | GET | `/admin/summary` | Admin | Database-backed marketplace counts |
-| GET | `/admin/users`, `/admin/products`, `/admin/orders`, `/admin/payments`, `/admin/reviews`, `/admin/audit-logs` | Admin | Marketplace management lists |
+| GET | `/admin/users`, `/admin/products`, `/admin/products/:id`, `/admin/orders`, `/admin/payments`, `/admin/reviews`, `/admin/audit-logs` | Admin | Marketplace management lists and product details |
 | PATCH | `/admin/sellers/:id` | Admin | Approve/reject seller |
 | PATCH | `/admin/products/:id` | Admin | Edit, approve/reject, or archive a product |
 | POST | `/admin/products/:id/image` | Admin | Upload and validate a product image |

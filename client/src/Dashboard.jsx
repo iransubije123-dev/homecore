@@ -141,8 +141,8 @@ export default function Dashboard({ user, onLogout, notify }) {
       return;
     }
     try {
-      const response = await api.get(`/products/${product.id}`);
-      setEditing({ ...product, specifications: response.data.specifications });
+      const response = await api.get(`/admin/products/${product.id}`);
+      setEditing(response.data);
     } catch (requestError) {
       notify(apiErrorMessage(requestError, 'Product details could not be loaded.'));
     }
@@ -160,6 +160,7 @@ export default function Dashboard({ user, onLogout, notify }) {
   const addProduct = async event => {
     event.preventDefault();
     const form = event.currentTarget;
+    let createdId;
     const values = Object.fromEntries(new FormData(form).entries());
     const file = values.image;
     const body = {
@@ -173,6 +174,7 @@ export default function Dashboard({ user, onLogout, notify }) {
     delete body.image;
     try {
       const response = await api.post('/products', body);
+      createdId = response.data.id;
       if (file?.size) {
         const data = new FormData();
         data.append('image', file);
@@ -183,6 +185,12 @@ export default function Dashboard({ user, onLogout, notify }) {
       await load(true);
       goTab('products');
     } catch (requestError) {
+      if (createdId) {
+        notify(`Product #${createdId} was submitted, but its image could not be uploaded: ${apiErrorMessage(requestError, 'Upload failed.')}`);
+        await load(true);
+        goTab('products');
+        return;
+      }
       notify(apiErrorMessage(requestError, 'Product could not be submitted.'));
     }
   };
@@ -202,8 +210,10 @@ export default function Dashboard({ user, onLogout, notify }) {
     };
     if (role === 'ADMIN') body.status = values.get('status');
     const endpoint = role === 'ADMIN' ? `/admin/products/${editing.id}` : `/seller/products/${editing.id}`;
+    let detailsSaved = false;
     try {
       await api.patch(endpoint, body);
+      detailsSaved = true;
       if (file?.size) {
         const data = new FormData();
         data.append('image', file);
@@ -213,6 +223,12 @@ export default function Dashboard({ user, onLogout, notify }) {
       setEditing(null);
       await load(true);
     } catch (requestError) {
+      if (detailsSaved) {
+        notify(`Product details were saved, but its image could not be uploaded: ${apiErrorMessage(requestError, 'Upload failed.')}`);
+        setEditing(null);
+        await load(true);
+        return;
+      }
       notify(apiErrorMessage(requestError, 'Product could not be updated.'));
     }
   };
@@ -688,7 +704,7 @@ function ProductForm({ categories, onSubmit }) {
   return <form className="dash-form product-entry-form" onSubmit={onSubmit}>
     <div className="form-heading"><div><span className="eyebrow">NEW LISTING</span><h2>Tell us about your product</h2><p>Product listings are reviewed before appearing in the collection.</p></div></div>
     <label>Product name<input name="name" required minLength="2" maxLength="120" placeholder="e.g. Handwoven storage basket" /></label>
-    <label>Category<select name="categoryId" required defaultValue="">{categories.map(category => <option value={category.id} key={category.id}>{category.name}</option>)}</select></label>
+    <label>Category<select name="categoryId" required defaultValue=""><option value="" disabled>Choose a category</option>{categories.map(category => <option value={category.id} key={category.id}>{category.name}</option>)}</select></label>
     <label className="form-span">Description<textarea name="description" maxLength="3000" rows="4" placeholder="What makes this piece special?" /></label>
     <label className="form-span">Specifications<textarea name="specifications" rows="3" placeholder={'Material: Woven sisal\nDimensions: 35 × 25 cm'} /></label>
     <label>Price (RWF)<input name="priceRwf" type="number" min="1" step="1" required placeholder="75000" /></label>
