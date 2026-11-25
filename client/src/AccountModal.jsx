@@ -45,7 +45,7 @@ export default function AccountModal({ onClose, onAuthenticated, notify }) {
           {role === 'SELLER' && <label>Business name<input name="businessName" minLength="2" maxLength="100" required /></label>}
           <label>Your name<input name="name" autoComplete="name" minLength="2" maxLength="80" required /></label>
         </>}
-        <label>Email address<input name="email" type="email" autoComplete="email" maxLength="150" value={mode === 'login' ? email : undefined} onChange={mode === 'login' ? event => setEmail(event.target.value) : undefined} required placeholder="you@example.com" /></label>
+        <label>Email address<input name="email" type="email" autoComplete="email" maxLength="150" value={email} onChange={event => setEmail(event.target.value)} required placeholder="you@example.com" /></label>
         <label>Password<input name="password" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength="8" maxLength="128" required placeholder={mode === 'login' ? 'At least 8 characters' : 'Choose a password'} /></label>
         <button className="button-primary" disabled={busy}>{busy ? (mode === 'login' ? 'Signing in…' : 'Creating account…') : (mode === 'login' ? 'Sign in' : 'Create account')} <ArrowRight size={16} /></button>
       </form>
