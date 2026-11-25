@@ -129,13 +129,14 @@ export function AssistantPage() {
                     event.currentTarget.onerror = null;
                     event.currentTarget.src = '/images/category-living.jpg';
                   }} />
+                  {product.is_demo && <span className="product-tag">DEMO PREVIEW</span>}
                 </div>
                 <div className="product-meta">{product.category}</div>
                 <h3>{product.name}</h3>
-                <div className="product-bottom"><b>{cash(product.price_rwf)}</b><span>{product.stock} available</span></div>
-                <button className="button-primary assistant-add" disabled={!product.stock || addingProduct === product.id} onClick={() => addToBag(product)}>
+                <div className="product-bottom"><b>{cash(product.price_rwf)}</b><span>{product.is_demo ? 'Preview only' : `${product.stock} available`}</span></div>
+                <button className="button-primary assistant-add" disabled={!product.stock || product.is_demo || addingProduct === product.id} onClick={() => addToBag(product)}>
                   <ShoppingBag size={15} />
-                  {!product.stock ? 'Sold out' : addingProduct === product.id ? 'Adding…' : addedProducts.has(product.id) ? 'Add another' : 'Add to bag'}
+                  {product.is_demo ? 'Preview only' : !product.stock ? 'Sold out' : addingProduct === product.id ? 'Adding…' : addedProducts.has(product.id) ? 'Add another' : 'Add to bag'}
                 </button>
               </article>
             ))}
