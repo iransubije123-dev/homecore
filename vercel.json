@@ -9,6 +9,10 @@
     {
       "source": "/uploads/:path*",
       "destination": "https://homecare-1-6mqn.onrender.com/uploads/:path*"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
     }
   ]
 }
