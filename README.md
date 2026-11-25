@@ -46,7 +46,7 @@ All endpoints are prefixed with `/api`; errors return `{ "error": "..." }`.
 | DELETE | `/cart/:productId` | Customer | Remove cart item |
 | POST | `/checkout` | Customer | Create order with delivery address and payment method |
 | GET | `/checkout/quote` | Customer | Database-backed subtotal, delivery fee, total, COD availability, and configured payment instructions |
-| GET | `/orders` | Signed in | Customer's orders or seller's authorized orders |
+| GET | `/orders` | Signed in | Customer's own orders include delivery status and tracking code; sellers see authorized orders |
 | GET | `/orders/:id/items` | Owner / seller | Authorized order line items |
 | PATCH | `/orders/:id/cancel` | Customer | Cancel eligible order and restock inventory |
 | GET/POST/DELETE | `/wishlist[/:productId]` | Customer | Read and maintain wishlist |
@@ -55,6 +55,7 @@ All endpoints are prefixed with `/api`; errors return `{ "error": "..." }`.
 | GET | `/compare?ids=1,2` | Public | Compare up to four products |
 | POST | `/assistant/recommendations` | Public | Budget and keyword-based product suggestions |
 | POST | `/newsletter` | Public | Persist newsletter subscription |
+| POST | `/contact` | Public | Submit a validated support request |
 | POST | `/products` | Approved seller | Submit product for admin review |
 | GET/PATCH | `/seller/products` | Seller | Read and update own product listings |
 | POST | `/seller/products/:id/image` | Seller | Upload JPEG, PNG, or WebP image (5 MB maximum) |
@@ -71,12 +72,13 @@ All endpoints are prefixed with `/api`; errors return `{ "error": "..." }`.
 | GET/POST/PUT/DELETE | `/admin/categories[/:id]` | Admin | Manage product categories |
 | GET/PATCH | `/admin/settings` | Admin | Set delivery fee, Cash on Delivery availability, and customer-facing payment instructions |
 | GET | `/admin/reports/sales`, `/admin/reports/inventory`, `/admin/recent-transactions` | Admin | Daily verified revenue, low stock, and recent payment records |
+| GET/PATCH | `/admin/contact-messages[/:id]` | Admin | Review support requests and mark them open or resolved |
 
 Checkout re-reads prices and stock from SQLite, then creates the order, seller fulfillment rows, pending payment and delivery record, stock deductions, inventory movements, and cart clearing in one SQLite transaction. A pending payment is never represented as successful. Checkout accepts a transaction reference for configured external payment channels. An administrator must verify the transfer against the provider or bank before marking it received; refund records are only allowed for cancelled orders. The development-only simulation cannot be verified and is rejected in production. No payment provider API or automatic callback is connected.
 
 ## Current implementation boundaries
 
-Payment provider integration and automatic callbacks are not implemented because provider credentials are not available. Administrators configure public payment instructions and manually verify incoming transactions; no transfer is initiated by the site. The development-only simulation clearly states no charge was sent. Revenue totals include verified payments on non-cancelled orders. Admins configure a flat RWF delivery fee and Cash on Delivery availability; fee changes apply to new checkouts. Delivery records support manual tracking codes and seller-specific fulfillment; carrier integration remains a deployment-specific connection. The rule-based assistant and comparison are live, but generated catalog content is intentionally absent. No demo products or fabricated dashboard statistics are inserted; the storefront is empty until sellers add products and admins approve them.
+Payment provider integration and automatic callbacks are not implemented because provider credentials are not available. Administrators configure public payment instructions and manually verify incoming transactions; no transfer is initiated by the site. The development-only simulation clearly states no charge was sent. Revenue totals include verified payments on non-cancelled orders. Admins configure a flat RWF delivery fee and Cash on Delivery availability; fee changes apply to new checkouts. Delivery records support manual tracking codes and seller-specific fulfillment; carrier integration remains a deployment-specific connection. Contact form submissions are stored in the administrator's support inbox; outbound email notifications are not configured. The rule-based assistant and comparison are live, but generated catalog content is intentionally absent. No demo products or fabricated dashboard statistics are inserted; the storefront is empty until sellers add products and admins approve them.
 
 ## Smoke checks
 
@@ -86,7 +88,7 @@ With the API running and an administrator seeded, run:
 HOMECORE_ADMIN_EMAIL=admin@example.rw HOMECORE_ADMIN_PASSWORD='your-admin-password' npm run test:smoke -w server
 ```
 
-The suite exercises authentication, seller and product approval, search, wishlist, cart, checkout, payment instruction and verification workflows, order fulfillment, review moderation, comparison, recommendations, and newsletter signup. It uses uniquely named test records and removes them afterward.
+The suite exercises authentication, seller and product approval, search, wishlist, cart, checkout, payment instruction and verification workflows, order fulfillment and tracking, review moderation, contact support, comparison, recommendations, and newsletter signup. It uses uniquely named test records and removes them afterward.
 
 ## Security notes
 

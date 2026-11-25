@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, Boxes,
-  Check, ChevronRight, CircleDollarSign, ClipboardList, Clock3, Heart,
+  Check, ChevronRight, CircleDollarSign, ClipboardList, Clock3, Heart, Mail,
   LayoutDashboard, LogOut, PackageCheck, PackagePlus, RefreshCw, Search,
   Settings, ShieldCheck, ShoppingBag, Store, Users, X,
 } from 'lucide-react';
@@ -18,7 +18,7 @@ const roleTitles = { ADMIN: 'Administrator', SELLER: 'Seller', CUSTOMER: 'Custom
 const tabTitles = {
   overview: 'Overview', users: 'Customers & sellers', products: 'Products', orders: 'Orders',
   payments: 'Payment records', reviews: 'Reviews', deliveries: 'Deliveries',
-  reports: 'Reports', settings: 'Marketplace settings', categories: 'Categories',
+  reports: 'Reports', settings: 'Marketplace settings', categories: 'Categories', support: 'Support inbox',
   audit: 'Audit log', 'new-product': 'Add a product', business: 'Business profile',
   wishlist: 'Wishlist', addresses: 'Delivery addresses', profile: 'My profile',
 };
@@ -26,6 +26,7 @@ const tabTitles = {
 function getNavigation(role) {
   if (role === 'ADMIN') return [
     ['overview', 'Overview', LayoutDashboard], ['users', 'People', Users],
+    ['support', 'Support inbox', Mail],
     ['products', 'Products', Boxes], ['orders', 'Orders', ClipboardList],
     ['payments', 'Payments', CircleDollarSign], ['reviews', 'Reviews', Check],
     ['deliveries', 'Deliveries', Store], ['reports', 'Reports', ArrowUpRight],
@@ -61,6 +62,7 @@ export default function Dashboard({ user, onLogout, notify }) {
   const [editing, setEditing] = useState(null);
   const [editingCategory, setEditingCategory] = useState(null);
   const [orderDetails, setOrderDetails] = useState(null);
+  const [selectedContact, setSelectedContact] = useState(null);
   const requestId = useRef(0);
 
   const load = useCallback(async (refresh = false) => {
@@ -70,23 +72,25 @@ export default function Dashboard({ user, onLogout, notify }) {
     setRefreshing(refresh);
     try {
       if (role === 'ADMIN') {
-        const [summary, people, products, orders, cats, audit, payments, reviews, deliveries, settings, sales, inventory, recent] = await Promise.all([
+        const [summary, people, products, orders, cats, audit, payments, reviews, deliveries, settings, sales, inventory, recent, support] = await Promise.all([
           api.get('/admin/summary'), api.get('/admin/users'), api.get('/admin/products'),
           api.get('/admin/orders'), api.get('/admin/categories'), api.get('/admin/audit-logs'),
           api.get('/admin/payments'), api.get('/admin/reviews'), api.get('/admin/deliveries'),
           api.get('/admin/settings'), api.get('/admin/reports/sales'),
           api.get('/admin/reports/inventory'), api.get('/admin/recent-transactions'),
+          api.get('/admin/contact-messages'),
         ]);
         if (request !== requestId.current) return;
         setStats({
           ...summary.data, settings: settings.data, sales: sales.data,
           inventory: inventory.data, recent: recent.data,
+          openSupport: support.data.filter(message => message.status === 'OPEN').length,
         });
         setCategories(cats.data);
         const lists = {
           users: people.data, products: products.data, orders: orders.data,
           categories: cats.data, audit: audit.data, payments: payments.data,
-          reviews: reviews.data, deliveries: deliveries.data,
+          reviews: reviews.data, deliveries: deliveries.data, support: support.data,
           settings: [settings.data],
         };
         setItems(lists[tab] || []);
@@ -304,6 +308,7 @@ export default function Dashboard({ user, onLogout, notify }) {
               <span>{label}</span>
               {role === 'ADMIN' && id === 'users' && stats.pendingSellers > 0 && <small>{stats.pendingSellers}</small>}
               {role === 'ADMIN' && id === 'products' && stats.pendingProducts > 0 && <small>{stats.pendingProducts}</small>}
+              {role === 'ADMIN' && id === 'support' && stats.openSupport > 0 && <small>{stats.openSupport}</small>}
             </button>
           ))}
         </nav>
@@ -455,6 +460,13 @@ export default function Dashboard({ user, onLogout, notify }) {
                 )} />
               </>}
 
+              {role === 'ADMIN' && tab === 'support' && <DataTable key="support" items={items} columns={['name', 'email', 'subject', 'created_at', 'status']} actions={message => (
+                <>
+                  <button onClick={() => setSelectedContact(message)}>Read message</button>
+                  <button onClick={() => action(`/admin/contact-messages/${message.id}`, 'patch', { status: message.status === 'OPEN' ? 'RESOLVED' : 'OPEN' }, message.status === 'OPEN' ? 'Message marked resolved.' : 'Message reopened.')}>{message.status === 'OPEN' ? 'Mark resolved' : 'Reopen'}</button>
+                </>
+              )} />}
+
               {role === 'ADMIN' && tab === 'deliveries' && <DataTable key="deliveries" items={items} columns={['order_id', 'customer', 'order_status', 'status', 'tracking_code', 'fee_rwf']} cash={money} actions={delivery => (
                 <>
                   <button onClick={() => {
@@ -531,6 +543,7 @@ export default function Dashboard({ user, onLogout, notify }) {
       </main>
 
       {orderDetails && <OrderModal order={orderDetails} role={role} close={() => setOrderDetails(null)} />}
+      {selectedContact && <ContactMessageModal message={selectedContact} close={() => setSelectedContact(null)} />}
     </div>
   );
 }
@@ -785,8 +798,27 @@ function OrderModal({ order, role, close }) {
       <div className="eyebrow">ORDER #{order.id} · {isSeller ? order.fulfillment_status : order.status}</div>
       <h2 id="order-modal-title">Order details</h2>
       {isSeller && <div className="order-address"><b>Delivery information</b><p>{order.customer}<br />{address.label}<br />{address.phone}<br />{address.street}<br />{address.sector}{address.sector && address.district ? ', ' : ''}{address.district}<br />{address.province}</p>{order.tracking_code && <p>Tracking: {order.tracking_code}</p>}</div>}
+      {role === 'CUSTOMER' && <div className="order-address order-tracking"><b>Delivery tracking</b>{order.delivery_status && <span className={`status-pill status-${order.delivery_status.toLowerCase()}`}>{order.delivery_status.replaceAll('_', ' ')}</span>}<p>{order.tracking_code ? <>Tracking code: <strong>{order.tracking_code}</strong></> : 'A tracking code will appear here once your order is dispatched.'}</p></div>}
       <div className="table-wrap"><table><thead><tr><th>Product</th><th>Qty</th><th>Unit price</th></tr></thead><tbody>{(order.items || []).map((item, index) => <tr key={item.id || `${item.product_id}-${index}`}><td>{item.name_snapshot || item.name || 'Product'}</td><td>{item.quantity}</td><td>{cash(item.unit_price_rwf)}</td></tr>)}</tbody></table></div>
       <div className="order-total"><span>{isSeller ? 'Seller subtotal' : 'Order total'}</span><b>{cash(isSeller ? order.subtotalRwf : order.total_rwf)}</b></div>
+      <button className="dash-cta modal-done" onClick={close}>Done</button>
+    </section>
+  </div>;
+}
+
+function ContactMessageModal({ message, close }) {
+  return <div className="modal-backdrop" onClick={close}>
+    <section className="account-modal order-details-modal" role="dialog" aria-modal="true" aria-labelledby="contact-message-title" onClick={event => event.stopPropagation()}>
+      <button className="modal-close" onClick={close} aria-label="Close contact message"><X size={19} /></button>
+      <div className="eyebrow">SUPPORT REQUEST #{message.id} · {message.status}</div>
+      <h2 id="contact-message-title">{message.subject}</h2>
+      <div className="contact-message-meta">
+        <b>{message.name}</b>
+        <a href={`mailto:${message.email}`}>{message.email}</a>
+        {message.phone && <span>{message.phone}</span>}
+        <time>{String(message.created_at).slice(0, 16)}</time>
+      </div>
+      <p className="contact-message-body">{message.message}</p>
       <button className="dash-cta modal-done" onClick={close}>Done</button>
     </section>
   </div>;
