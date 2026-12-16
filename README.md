@@ -98,3 +98,4 @@ JWT secrets are server-only. Passwords are bcrypt hashed. SQL uses prepared stat
 # HomeCare
 # HomeCare
 # HomeCare
+# homecore
