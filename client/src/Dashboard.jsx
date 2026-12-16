@@ -16,8 +16,8 @@ const parseSpecs = value => String(value || '').split('\n').map(line => {
 
 const roleTitles = { ADMIN: 'Administrator', SELLER: 'Seller', CUSTOMER: 'Customer' };
 const tabTitles = {
-  overview: 'Overview', users: 'Customers & sellers', products: 'Products', orders: 'Orders',
-  payments: 'Payment records', reviews: 'Reviews', deliveries: 'Deliveries',
+  overview: 'Overview', users: 'Sellers', products: 'Products', orders: 'Orders',
+  reviews: 'Reviews',
   reports: 'Reports', settings: 'Marketplace settings', categories: 'Categories', support: 'Support inbox',
   audit: 'Audit log', 'new-product': 'Add a product', business: 'Business profile',
   wishlist: 'Wishlist', addresses: 'Delivery addresses', profile: 'My profile',
@@ -25,11 +25,10 @@ const tabTitles = {
 
 function getNavigation(role) {
   if (role === 'ADMIN') return [
-    ['overview', 'Overview', LayoutDashboard], ['users', 'People', Users],
+    ['overview', 'Overview', LayoutDashboard], ['users', 'Sellers', Users],
     ['support', 'Support inbox', Mail],
-    ['products', 'Products', Boxes], ['orders', 'Orders', ClipboardList],
-    ['payments', 'Payments', CircleDollarSign], ['reviews', 'Reviews', Check],
-    ['deliveries', 'Deliveries', Store], ['reports', 'Reports', ArrowUpRight],
+    ['products', 'Products', Boxes], ['reviews', 'Reviews', Check],
+    ['reports', 'Inventory report', ArrowUpRight],
     ['settings', 'Settings', Settings], ['categories', 'Categories', Boxes],
     ['audit', 'Audit log', ShieldCheck],
   ];
@@ -72,25 +71,21 @@ export default function Dashboard({ user, onLogout, notify }) {
     setRefreshing(refresh);
     try {
       if (role === 'ADMIN') {
-        const [summary, people, products, orders, cats, audit, payments, reviews, deliveries, settings, sales, inventory, recent, support] = await Promise.all([
-          api.get('/admin/summary'), api.get('/admin/users'), api.get('/admin/products'),
-          api.get('/admin/orders'), api.get('/admin/categories'), api.get('/admin/audit-logs'),
-          api.get('/admin/payments'), api.get('/admin/reviews'), api.get('/admin/deliveries'),
-          api.get('/admin/settings'), api.get('/admin/reports/sales'),
-          api.get('/admin/reports/inventory'), api.get('/admin/recent-transactions'),
-          api.get('/admin/contact-messages'),
+        const [summary, people, products, cats, audit, reviews, settings, inventory, support] = await Promise.all([
+          api.get('/admin/summary'), api.get('/admin/users?role=SELLER'), api.get('/admin/products'),
+          api.get('/admin/categories'), api.get('/admin/audit-logs'), api.get('/admin/reviews'),
+          api.get('/admin/settings'), api.get('/admin/reports/inventory'), api.get('/admin/contact-messages'),
         ]);
         if (request !== requestId.current) return;
         setStats({
-          ...summary.data, settings: settings.data, sales: sales.data,
-          inventory: inventory.data, recent: recent.data,
+          ...summary.data, settings: settings.data, inventory: inventory.data,
           openSupport: support.data.filter(message => message.status === 'OPEN').length,
         });
         setCategories(cats.data);
         const lists = {
-          users: people.data, products: products.data, orders: orders.data,
-          categories: cats.data, audit: audit.data, payments: payments.data,
-          reviews: reviews.data, deliveries: deliveries.data, support: support.data,
+          users: people.data, products: products.data,
+          categories: cats.data, audit: audit.data,
+          reviews: reviews.data, support: support.data,
           settings: [settings.data],
         };
         setItems(lists[tab] || []);
@@ -280,6 +275,17 @@ export default function Dashboard({ user, onLogout, notify }) {
       notify(apiErrorMessage(requestError, 'Order details unavailable.'));
     }
   };
+  const saveTracking = async trackingCode => {
+    if (!orderDetails || role !== 'SELLER') return;
+    try {
+      const response = await api.patch(`/seller/orders/${orderDetails.id}/tracking`, { trackingCode });
+      setOrderDetails(current => ({ ...current, tracking_code: response.data.trackingCode }));
+      notify('Tracking code saved.');
+      await load(true);
+    } catch (requestError) {
+      notify(apiErrorMessage(requestError, 'Tracking code could not be saved.'));
+    }
+  };
 
   const title = tabTitles[tab] || tab.replaceAll('-', ' ').replace(/^./, char => char.toUpperCase());
   const money = cash;
@@ -396,41 +402,31 @@ export default function Dashboard({ user, onLogout, notify }) {
                 <DataTable
                   key="users"
                   items={items}
-                  columns={['name', 'email', 'role', 'status', 'business_name', 'seller_status']}
+                  columns={['name', 'email', 'status', 'business_name', 'seller_status']}
                   actions={person => (
                     <>
                       {person.role === 'SELLER' && person.seller_status === 'PENDING' && <>
                         <button onClick={() => action(`/admin/sellers/${person.id}`, 'patch', { status: 'APPROVED' }, 'Seller approved.')}>Approve seller</button>
                         <button className="is-danger" onClick={() => action(`/admin/sellers/${person.id}`, 'patch', { status: 'REJECTED' }, 'Seller rejected.')}>Reject</button>
                       </>}
-                      {person.role !== 'ADMIN' && <button className={person.status === 'ACTIVE' ? 'is-danger' : ''} onClick={() => action(`/admin/users/${person.id}`, 'patch', { status: person.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE' }, person.status === 'ACTIVE' ? 'Account suspended.' : 'Account reactivated.')}>{person.status === 'ACTIVE' ? 'Suspend' : 'Reactivate'}</button>}
+                      <button className={person.status === 'ACTIVE' ? 'is-danger' : ''} onClick={() => action(`/admin/users/${person.id}`, 'patch', { status: person.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE' }, person.status === 'ACTIVE' ? 'Seller suspended.' : 'Seller reactivated.')}>{person.status === 'ACTIVE' ? 'Suspend seller' : 'Reactivate seller'}</button>
                     </>
                   )}
                 />
               )}
 
-              {tab === 'orders' && (
+              {role !== 'ADMIN' && tab === 'orders' && (
                 <>
-                  {role === 'ADMIN' && <div className="dash-hint"><ClipboardList size={17} /> Progress orders in sequence. Payment verification is managed separately in Payment records.</div>}
                   <DataTable
                     key={`orders-${role}`}
                     items={items}
-                    columns={role === 'ADMIN' ? ['id', 'customer', 'item_count', 'total_rwf', 'status', 'created_at'] : role === 'SELLER' ? ['id', 'customer', 'item_count', 'total_rwf', 'fulfillment_status', 'created_at'] : ['id', 'status', 'total_rwf', 'created_at']}
+                    columns={role === 'SELLER' ? ['id', 'customer', 'item_count', 'total_rwf', 'fulfillment_status', 'created_at'] : ['id', 'status', 'total_rwf', 'created_at']}
                     cash={money}
-                    actions={role === 'ADMIN' ? order => {
-                      const next = { PENDING: 'CONFIRMED', CONFIRMED: 'PROCESSING', PROCESSING: 'SHIPPED', SHIPPED: 'DELIVERED' }[order.status];
-                      return <>
-                        <button onClick={() => openOrder(order)}>Details</button>
-                        {next && <button onClick={() => action(`/admin/orders/${order.id}`, 'patch', { status: next }, `Order marked ${next.toLowerCase()}.`)}>Mark {next.toLowerCase()}</button>}
-                        {['PENDING', 'CONFIRMED', 'PROCESSING'].includes(order.status) && <button className="is-danger" onClick={() => {
-                          if (window.confirm(`Cancel order #${order.id} and return its items to stock?`)) action(`/admin/orders/${order.id}`, 'patch', { status: 'CANCELLED' }, 'Order cancelled and stock restored.');
-                        }}>Cancel</button>}
-                      </>;
-                    } : role === 'SELLER' ? order => {
+                    actions={role === 'SELLER' ? order => {
                       const next = { PENDING: 'PROCESSING', CONFIRMED: 'PROCESSING', PROCESSING: 'SHIPPED' }[order.fulfillment_status];
                       return <>
                         <button onClick={() => openOrder(order)}>Delivery details</button>
-                        {next && ['CONFIRMED', 'PROCESSING'].includes(order.order_status) && <button onClick={() => action(`/seller/orders/${order.id}`, 'patch', { status: next }, `Fulfillment marked ${next.toLowerCase()}.`)}>Mark {next.toLowerCase()}</button>}
+                        {next && ['PENDING', 'CONFIRMED', 'PROCESSING'].includes(order.order_status) && <button onClick={() => action(`/seller/orders/${order.id}`, 'patch', { status: next }, `Fulfillment marked ${next.toLowerCase()}.`)}>Mark {next.toLowerCase()}</button>}
                       </>;
                     } : order => <>
                       <button onClick={() => openOrder(order)}>Details</button>
@@ -443,42 +439,10 @@ export default function Dashboard({ user, onLogout, notify }) {
                 </>
               )}
 
-              {role === 'ADMIN' && tab === 'payments' && <>
-                <div className="dash-hint"><CircleDollarSign size={17} /> Verify a payment only after confirming receipt in the external provider or bank account. Simulated records cannot be verified.</div>
-                <DataTable key="payments" items={items} columns={['id', 'order_id', 'customer', 'method', 'amount_rwf', 'status', 'reference', 'created_at']} cash={money} actions={payment => (
-                  <>
-                    {payment.status === 'PENDING' && <>
-                      <button onClick={() => {
-                        if (window.confirm('Have you independently confirmed this payment was received?')) action(`/admin/payments/${payment.id}`, 'patch', { status: 'VERIFIED' }, 'Payment marked received.');
-                      }}>Confirm received</button>
-                      <button className="is-danger" onClick={() => action(`/admin/payments/${payment.id}`, 'patch', { status: 'FAILED' }, 'Payment marked failed.')}>Mark failed</button>
-                    </>}
-                    {payment.status === 'VERIFIED' && payment.order_status === 'CANCELLED' && <button onClick={() => {
-                      if (window.confirm('Record this refund after you have sent it to the customer?')) action(`/admin/payments/${payment.id}`, 'patch', { status: 'REFUNDED' }, 'Refund recorded.');
-                    }}>Record refund</button>}
-                  </>
-                )} />
-              </>}
-
               {role === 'ADMIN' && tab === 'support' && <DataTable key="support" items={items} columns={['name', 'email', 'subject', 'created_at', 'status']} actions={message => (
                 <>
                   <button onClick={() => setSelectedContact(message)}>Read message</button>
                   <button onClick={() => action(`/admin/contact-messages/${message.id}`, 'patch', { status: message.status === 'OPEN' ? 'RESOLVED' : 'OPEN' }, message.status === 'OPEN' ? 'Message marked resolved.' : 'Message reopened.')}>{message.status === 'OPEN' ? 'Mark resolved' : 'Reopen'}</button>
-                </>
-              )} />}
-
-              {role === 'ADMIN' && tab === 'deliveries' && <DataTable key="deliveries" items={items} columns={['order_id', 'customer', 'order_status', 'status', 'tracking_code', 'fee_rwf']} cash={money} actions={delivery => (
-                <>
-                  <button onClick={() => {
-                    const trackingCode = window.prompt('Carrier tracking code', delivery.tracking_code || '');
-                    if (trackingCode !== null) action(`/admin/deliveries/${delivery.id}`, 'patch', { trackingCode }, 'Tracking details saved.');
-                  }}>Set tracking</button>
-                  <button onClick={() => {
-                    const value = window.prompt('Delivery fee in RWF', String(delivery.fee_rwf ?? 0));
-                    if (value !== null && value.trim() !== '' && Number.isInteger(Number(value)) && Number(value) >= 0) {
-                      action(`/admin/deliveries/${delivery.id}`, 'patch', { feeRwf: Number(value) }, 'Delivery fee updated.');
-                    } else if (value !== null) notify('Enter a non-negative whole number for the delivery fee.');
-                  }}>Edit fee</button>
                 </>
               )} />}
 
@@ -542,7 +506,7 @@ export default function Dashboard({ user, onLogout, notify }) {
         </div>
       </main>
 
-      {orderDetails && <OrderModal order={orderDetails} role={role} close={() => setOrderDetails(null)} />}
+      {orderDetails && <OrderModal order={orderDetails} role={role} close={() => setOrderDetails(null)} onSaveTracking={saveTracking} />}
       {selectedContact && <ContactMessageModal message={selectedContact} close={() => setSelectedContact(null)} />}
     </div>
   );
@@ -559,18 +523,13 @@ function sectionSubtitle(role, tab) {
   if (tab === 'orders') return role === 'CUSTOMER' ? 'Follow your purchases and manage eligible orders.' : 'Review and progress orders that include your products.';
   if (tab === 'products') return role === 'ADMIN' ? 'Review product listings and keep the catalog up to date.' : 'Manage availability and submit listing changes for review.';
   if (tab === 'reviews') return role === 'ADMIN' ? 'Keep customer feedback useful, safe, and trustworthy.' : 'Read customer feedback or share your experience.';
-  if (tab === 'payments') return 'Record external payment verification and review transaction status.';
-  if (tab === 'deliveries') return 'Manage tracking details and delivery fees for customer orders.';
   return 'Manage your HOME CORE workspace.';
 }
 
 function Overview({ role, stats, navItems, goTab, money, openOrder }) {
   const cards = role === 'ADMIN' ? [
-    ['Customers', stats.customers, 'Registered shoppers', Users],
     ['Sellers', stats.sellers, `${stats.pendingSellers || 0} awaiting approval`, Store],
     ['Products', stats.products, `${stats.pendingProducts || 0} awaiting review`, Boxes],
-    ['Orders', stats.orders, 'Across the marketplace', ClipboardList],
-    ['Verified revenue', money(stats.revenueRwf), 'Non-cancelled verified payments', CircleDollarSign],
   ] : role === 'SELLER' ? [
     ['Products', stats.total, 'Your catalog listings', Boxes],
     ['Units in stock', stats.stock, 'Available across your catalog', PackageCheck],
@@ -603,12 +562,7 @@ function Overview({ role, stats, navItems, goTab, money, openOrder }) {
               <div className="review-queue">
                 <button onClick={() => goTab('users')}><span className="queue-icon"><Users size={18} /></span><span><b>Seller applications</b><small>Review new seller profiles</small></span><strong>{stats.pendingSellers || 0}</strong><ChevronRight size={16} /></button>
                 <button onClick={() => goTab('products')}><span className="queue-icon"><Boxes size={18} /></span><span><b>Product approvals</b><small>Check listings before publishing</small></span><strong>{stats.pendingProducts || 0}</strong><ChevronRight size={16} /></button>
-                <button onClick={() => goTab('payments')}><span className="queue-icon"><CircleDollarSign size={18} /></span><span><b>Payment verification</b><small>Confirm external transactions</small></span><ArrowRight size={16} /></button>
               </div>
-            </section>
-            <section className="dash-panel">
-              <PanelHeading eyebrow="RECENT ACTIVITY" title="Latest payment records" onAction={() => goTab('payments')} actionLabel="View all" />
-              <DataTable key="recent-payments" items={stats.recent || []} columns={['customer', 'method', 'amount_rwf', 'status']} cash={money} />
             </section>
           </div>
           <section className="dash-panel overview-lower">
@@ -697,19 +651,19 @@ function MiniBars({ rows, valueKey, label, money }) {
 }
 
 function Reports({ role, stats, money }) {
-  const rows = role === 'ADMIN' ? stats.sales || [] : stats.sales || [];
-  const valueKey = role === 'ADMIN' ? 'verified_revenue_rwf' : 'order_value_rwf';
+  if (role === 'ADMIN') return <section className="dash-panel report-panel">
+    <PanelHeading eyebrow="INVENTORY HEALTH" title="Low stock · 5 units or fewer" />
+    <DataTable key="inventory-report" items={stats.inventory || []} columns={['name', 'category', 'seller', 'stock', 'price_rwf', 'status']} cash={money} />
+  </section>;
+  const rows = stats.sales || [];
+  const valueKey = 'order_value_rwf';
   return <>
     <section className="dash-panel report-panel">
-      <PanelHeading eyebrow="SALES PERFORMANCE" title={role === 'ADMIN' ? 'Verified revenue by day' : 'Order value by day'} />
-      <p className="report-note">{role === 'ADMIN' ? 'Revenue includes verified payments on non-cancelled orders only.' : 'Order values exclude cancelled orders.'}</p>
+      <PanelHeading eyebrow="SALES PERFORMANCE" title="Order value by day" />
+      <p className="report-note">Order values exclude cancelled orders.</p>
       <MiniBars rows={rows} valueKey={valueKey} label="Daily sales" money={money} />
-      <DataTable key={`${role}-sales-report`} items={rows} columns={['day', 'orders', valueKey]} cash={money} />
+      <DataTable key="seller-sales-report" items={rows} columns={['day', 'orders', valueKey]} cash={money} />
     </section>
-    {role === 'ADMIN' && <section className="dash-panel report-panel">
-      <PanelHeading eyebrow="INVENTORY HEALTH" title="Low stock · 5 units or fewer" />
-      <DataTable key="inventory-report" items={stats.inventory || []} columns={['name', 'category', 'seller', 'stock', 'price_rwf', 'status']} cash={money} />
-    </section>}
   </>;
 }
 
@@ -789,7 +743,8 @@ function EmptyState({ title, body, action, actionLabel }) {
   return <div className="dash-empty-state"><span className="empty-state-icon"><ArrowDownRight size={20} /></span><div><b>{title}</b><p>{body}</p></div>{action && <button onClick={action}>{actionLabel} <ArrowRight size={15} /></button>}</div>;
 }
 
-function OrderModal({ order, role, close }) {
+function OrderModal({ order, role, close, onSaveTracking }) {
+  const [trackingCode, setTrackingCode] = useState(order.tracking_code || '');
   const address = order.address || {};
   const isSeller = role === 'SELLER';
   return <div className="modal-backdrop" onClick={close}>
@@ -797,7 +752,7 @@ function OrderModal({ order, role, close }) {
       <button className="modal-close" onClick={close} aria-label="Close order details"><X size={19} /></button>
       <div className="eyebrow">ORDER #{order.id} · {isSeller ? order.fulfillment_status : order.status}</div>
       <h2 id="order-modal-title">Order details</h2>
-      {isSeller && <div className="order-address"><b>Delivery information</b><p>{order.customer}<br />{address.label}<br />{address.phone}<br />{address.street}<br />{address.sector}{address.sector && address.district ? ', ' : ''}{address.district}<br />{address.province}</p>{order.tracking_code && <p>Tracking: {order.tracking_code}</p>}</div>}
+      {isSeller && <div className="order-address"><b>Delivery information</b><p>{order.customer}<br />{address.label}<br />{address.phone}<br />{address.street}<br />{address.sector}{address.sector && address.district ? ', ' : ''}{address.district}<br />{address.province}</p><form onSubmit={event => { event.preventDefault(); onSaveTracking(trackingCode.trim()); }}><label>Tracking code<input value={trackingCode} onChange={event => setTrackingCode(event.target.value)} maxLength={100} /></label><button type="submit" disabled={!['PROCESSING', 'SHIPPED'].includes(order.order_status) || !trackingCode.trim()}>Save tracking</button></form></div>}
       {role === 'CUSTOMER' && <div className="order-address order-tracking"><b>Delivery tracking</b>{order.delivery_status && <span className={`status-pill status-${order.delivery_status.toLowerCase()}`}>{order.delivery_status.replaceAll('_', ' ')}</span>}<p>{order.tracking_code ? <>Tracking code: <strong>{order.tracking_code}</strong></> : 'A tracking code will appear here once your order is dispatched.'}</p></div>}
       <div className="table-wrap"><table><thead><tr><th>Product</th><th>Qty</th><th>Unit price</th></tr></thead><tbody>{(order.items || []).map((item, index) => <tr key={item.id || `${item.product_id}-${index}`}><td>{item.name_snapshot || item.name || 'Product'}</td><td>{item.quantity}</td><td>{cash(item.unit_price_rwf)}</td></tr>)}</tbody></table></div>
       <div className="order-total"><span>{isSeller ? 'Seller subtotal' : 'Order total'}</span><b>{cash(isSeller ? order.subtotalRwf : order.total_rwf)}</b></div>
@@ -854,7 +809,7 @@ function SettingsForm({ item, notify, reload }) {
     <label className="form-span">MTN MoMo payment instructions<input name="mtnMomoInstructions" maxLength="300" defaultValue={item.mtnMomoInstructions} placeholder="Merchant number and payment steps" /></label>
     <label className="form-span">Airtel Money payment instructions<input name="airtelMoneyInstructions" maxLength="300" defaultValue={item.airtelMoneyInstructions} placeholder="Merchant number and payment steps" /></label>
     <label className="form-span">Bank transfer instructions<input name="bankTransferInstructions" maxLength="300" defaultValue={item.bankTransferInstructions} placeholder="Bank, account name, and account number" /></label>
-    <div className="dash-hint"><ShieldCheck size={17} /> Digital payments are not processed automatically. Verify received transfers before marking them paid.</div>
+    <div className="dash-hint"><ShieldCheck size={17} /> These instructions are shown at checkout. Customer payment records are not available in the administrator workspace.</div>
     <div className="form-actions"><button className="dash-cta" disabled={saving}>{saving ? 'Saving…' : 'Save settings'} <Check size={15} /></button></div>
   </form>;
 }
